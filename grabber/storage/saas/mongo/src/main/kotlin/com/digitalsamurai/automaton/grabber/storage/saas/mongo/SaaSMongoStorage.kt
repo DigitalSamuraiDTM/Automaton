@@ -6,6 +6,7 @@ import com.digitalsamurai.automaton.grabber.representation.ResponseData
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberInsertResult
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.mongodb.MongoBulkWriteException
+import com.mongodb.client.ClientSession
 import com.mongodb.client.MongoClient
 import com.mongodb.client.MongoCollection
 import com.mongodb.client.model.Filters
@@ -17,7 +18,7 @@ import kotlinx.serialization.json.Json
 import org.bson.Document
 import org.bson.types.ObjectId
 import java.time.Instant
-import java.util.Date
+import java.util.*
 
 internal class SaaSMongoStorage(
     private val client: MongoClient,
@@ -90,7 +91,7 @@ internal class SaaSMongoStorage(
      */
     override suspend fun getApi(meta: SaaSMongoStorageMeta): AutomatonGrabberParsedApi {
         val documents = withContext(Dispatchers.IO) {
-             collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
+            collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
         }
         val servers = documents
             .filter { it.getString("nodeType") == SERVER_NODE }
@@ -100,7 +101,7 @@ internal class SaaSMongoStorage(
                 val requests = documents
                     .filter {
                         it.getString("nodeType") == HTTP_REQUEST_NODE &&
-                            it.getObjectId("serverId") == serverId
+                                it.getObjectId("serverId") == serverId
                     }
                     .sortedBy { it.getString("path") }
                     .map { requestDocument ->
@@ -108,7 +109,7 @@ internal class SaaSMongoStorage(
                         documents
                             .filter {
                                 it.getString("nodeType") == RESPONSE_NODE &&
-                                    it.getObjectId("requestId") == requestDocument.getObjectId("_id")
+                                        it.getObjectId("requestId") == requestDocument.getObjectId("_id")
                             }
                             .sortedBy { it.getInteger("statusCode") }
                             .forEach { responseDocument ->
@@ -134,53 +135,63 @@ internal class SaaSMongoStorage(
     }
 
     /**
-     * Inserts every server tree independently and collects acknowledged write results.
+     * Atomically inserts all server trees in one MongoDB transaction.
      *
      * @param request parsed API specification.
      * @param meta MongoDB storage metadata.
-     * @return insertion result for every server, including failed transactions.
+     * @return insertion result where either every server is inserted or no server is inserted.
      */
     override suspend fun insertApi(
         request: AutomatonGrabberParsedApi,
         meta: SaaSMongoStorageMeta,
     ): AutomatonGrabberInsertResult {
         val trees = createTreeDocuments(request, meta)
-        return AutomatonGrabberInsertResult(
-            servers = trees.map { insertTree(it) },
-        )
+        if (trees.isEmpty()) {
+            return AutomatonGrabberInsertResult(servers = emptyList())
+        }
+        return try {
+            client.startSession().use { session ->
+                withContext(Dispatchers.IO) {
+                    session.withTransaction {
+                        trees.forEach { tree -> insertTree(session, tree) }
+                    }
+                }
+            }
+            AutomatonGrabberInsertResult(
+                servers = trees.map { tree ->
+                    AutomatonGrabberInsertResult.Server(
+                        url = tree.url,
+                        status = AutomatonGrabberInsertResult.Status.INSERTED,
+                        insertedNodeCount = tree.documents.size,
+                        totalNodeCount = tree.documents.size,
+                        error = null,
+                    )
+                },
+            )
+        } catch (exception: MongoBulkWriteException) {
+            AutomatonGrabberInsertResult(
+                servers = trees.map { tree ->
+                    AutomatonGrabberInsertResult.Server(
+                        url = tree.url,
+                        status = AutomatonGrabberInsertResult.Status.NOT_INSERTED,
+                        insertedNodeCount = 0,
+                        totalNodeCount = tree.documents.size,
+                        error = exception.message,
+                    )
+                },
+            )
+        }
     }
 
     /**
-     * Atomically inserts one server tree in a MongoDB transaction.
+     * Inserts one server tree using the transaction shared by the whole API import.
      *
+     * @param session session owning the current transaction.
      * @param tree server URL and its documents.
-     * @return insertion status and error details; a failed transaction contains no inserted nodes.
+     * @return Unit after MongoDB accepts the insert command.
      */
-    private suspend fun insertTree(tree: TreeDocuments): AutomatonGrabberInsertResult.Server {
-        return client.startSession().use { session ->
-            try {
-                withContext(Dispatchers.IO) {
-                    session.withTransaction {
-                        collection.insertMany(session, tree.documents)
-                    }
-                }
-                AutomatonGrabberInsertResult.Server(
-                    url = tree.url,
-                    status = AutomatonGrabberInsertResult.Status.INSERTED,
-                    insertedNodeCount = tree.documents.size,
-                    totalNodeCount = tree.documents.size,
-                    error = null,
-                )
-            } catch (exception: MongoBulkWriteException) {
-                AutomatonGrabberInsertResult.Server(
-                    url = tree.url,
-                    status = AutomatonGrabberInsertResult.Status.NOT_INSERTED,
-                    insertedNodeCount = 0,
-                    totalNodeCount = tree.documents.size,
-                    error = exception.message,
-                )
-            }
-        }
+    private fun insertTree(session: ClientSession, tree: TreeDocuments) {
+        collection.insertMany(session, tree.documents)
     }
 
     /**
