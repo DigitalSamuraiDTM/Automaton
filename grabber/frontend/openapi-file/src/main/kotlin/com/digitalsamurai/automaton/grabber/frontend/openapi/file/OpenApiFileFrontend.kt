@@ -3,6 +3,7 @@ package com.digitalsamurai.automaton.grabber.frontend.openapi.file
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
+import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberSyncApiResult
 import io.swagger.parser.OpenAPIParser
 import io.swagger.v3.oas.models.OpenAPI
 import java.io.File
@@ -23,11 +24,11 @@ public class OpenApiFileFrontend<M : AutomatonGrabberStorageMeta>(
     public suspend fun grab(
         input: OpenApiFileInput,
         meta: M,
-    ): OpenAPI {
+    ): AutomatonGrabberSyncApiResult {
         val openApi = parse(input.file)
         val request = parsedApiMapper.getParsedApi(openApi)
-        grabber.sync(request = request, meta = meta)
-        return openApi
+        val syncResult = grabber.sync(request = request, meta = meta)
+        return syncResult
     }
 
     /**

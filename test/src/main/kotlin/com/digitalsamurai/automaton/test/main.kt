@@ -96,7 +96,7 @@ private suspend fun checkGrabber() {
     val grabberFactory = Automaton.grabber.factory(storageFactory)
     val grabber = grabberFactory.build()
     val frontend = OpenApiFileFrontend(grabber)
-    val openApi = frontend.grab(
+    val syncResult = frontend.grab(
         input = OpenApiFileInput(
             File("/Users/nugaev.andrey/Desktop/Projects/Automaton/samples/tests/grabber/frontback-openapi.yaml")
         ),
@@ -106,5 +106,5 @@ private suspend fun checkGrabber() {
             sourceRevision = "frontback-openapi-1",
         ),
     )
-    println(Json.pretty(openApi))
+    println(syncResult)
 }
