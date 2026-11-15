@@ -15,14 +15,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
     public suspend fun getApi(meta: M): AutomatonGrabberParsedApi
 
     /**
-     * Inserts independent server trees from the parsed API.
+     * Synchronizes stored server trees with the parsed API.
      *
-     * @param request parsed API specification.
+     * @param request desired API specification.
      * @param meta metadata required by the storage.
-     * @return insertion status of every server tree, including partial writes.
+     * @return applied node changes or a conflict without any persisted changes.
      */
-    public suspend fun insertApi(
+    public suspend fun syncApi(
         request: AutomatonGrabberParsedApi,
         meta: M,
-    ): AutomatonGrabberInsertResult
+    ): AutomatonGrabberSyncApiResult
 }
