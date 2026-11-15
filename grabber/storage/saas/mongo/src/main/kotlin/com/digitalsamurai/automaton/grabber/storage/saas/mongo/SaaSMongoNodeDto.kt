@@ -3,6 +3,7 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 import com.digitalsamurai.automaton.grabber.representation.Body
 import com.digitalsamurai.automaton.grabber.representation.Header
 import com.digitalsamurai.automaton.grabber.representation.HttpRequestType
+import com.digitalsamurai.automaton.grabber.representation.MockResponseBody
 import com.digitalsamurai.automaton.grabber.representation.PathSchema
 import com.digitalsamurai.automaton.grabber.representation.RequestData
 import kotlinx.serialization.Contextual
@@ -61,6 +62,23 @@ internal data class SaaSMongoHttpResponseDto(
     val body: Body?,
 ) : SaaSMongoNodeDto {
     override val nodeType: String = "http_response"
+}
+
+@Serializable
+internal data class SaaSMongoMockDto(
+    @SerialName("_id")
+    @Contextual
+    override val id: ObjectId,
+    override val metadata: SaaSMongoNodeMetadataDto,
+    val mockId: String,
+    val name: String,
+    val description: String?,
+    @Contextual
+    val responseId: ObjectId,
+    val headers: Map<String, String>,
+    val body: MockResponseBody?,
+) : SaaSMongoNodeDto {
+    override val nodeType: String = "mock"
 }
 
 internal data class SaaSMongoTreeDto(

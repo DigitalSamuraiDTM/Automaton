@@ -59,6 +59,7 @@ public data class ResponseData(
     val description: String?,
     val headers: List<Header> = emptyList(),
     val body: Body? = null,
+    val id: String? = null,
 )
 
 @Serializable

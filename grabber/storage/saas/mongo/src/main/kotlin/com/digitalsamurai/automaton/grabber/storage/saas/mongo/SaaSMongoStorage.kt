@@ -1,5 +1,6 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeChange
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeKey
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
@@ -7,6 +8,8 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParse
 import com.digitalsamurai.automaton.grabber.representation.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.ResponseData
 import com.digitalsamurai.automaton.grabber.representation.compare
+import com.digitalsamurai.automaton.grabber.representation.validateAgainst
+import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberAddMockResult
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberSyncApiResult
 import com.mongodb.MongoWriteException
@@ -55,6 +58,11 @@ internal class SaaSMongoStorage(
             fields = listOf("requestId", "statusCode"),
             indexName = "unique_http_response_business_key",
         )
+        createUniqueBusinessKeyIndex(
+            nodeType = MOCK_NODE,
+            fields = listOf("metadata.teamId", "mockId"),
+            indexName = "unique_mock_id",
+        )
     }
 
     /**
@@ -95,7 +103,7 @@ internal class SaaSMongoStorage(
      * Reconstructs domain trees from a consistent storage snapshot.
      *
      * @param documents server, request and response DTOs to reconstruct.
-     * @return API representation without storage identifiers and metadata.
+     * @return API representation with public response identifiers and without persistence metadata.
      */
     private fun toParsedApi(documents: List<SaaSMongoNodeDto>): AutomatonGrabberParsedApi {
         val servers = documents
@@ -116,6 +124,7 @@ internal class SaaSMongoStorage(
                                     description = responseDocument.description,
                                     headers = responseDocument.headers,
                                     body = responseDocument.body,
+                                    id = responseDocument.id.toHexString(),
                                 )
                             }
                         ParsedApiRequest.Http(
@@ -151,7 +160,7 @@ internal class SaaSMongoStorage(
         meta: SaaSMongoStorageMeta,
     ): AutomatonGrabberSyncApiResult {
         val currentDocuments = collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
-        val managedDocuments = currentDocuments.filter { isManaged(it, meta) }
+        val managedDocuments = currentDocuments.filter { it !is SaaSMongoMockDto && isManaged(it, meta) }
         val diff = toParsedApi(managedDocuments).compare(request)
         val operations = createWriteOperations(diff, request, managedDocuments, meta)
         if (operations.isEmpty()) {
@@ -174,6 +183,103 @@ internal class SaaSMongoStorage(
                 node = exception.node,
                 expectedVersion = exception.expectedVersion,
                 reason = exception.message,
+            )
+        }
+    }
+
+    /**
+     * Validates and atomically adds a mock linked to the current response version.
+     *
+     * @param mock mock with concrete response values.
+     * @param meta MongoDB storage metadata.
+     * @return added mock, or a validation, uniqueness or concurrency conflict.
+     */
+    override suspend fun addMock(
+        mock: AutomatonGrabberMock,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberAddMockResult {
+        val responseId = try {
+            ObjectId(mock.responseId)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        if (responseId == null) {
+            return AutomatonGrabberAddMockResult.Conflict(
+                mockId = mock.id,
+                reason = AutomatonGrabberAddMockResult.Conflict.Reason.RESPONSE_NOT_FOUND,
+                details = listOf("Response identifier is invalid"),
+            )
+        }
+        val responseDocument = collection.find(
+            Filters.and(
+                Filters.eq("_id", responseId),
+                Filters.eq("metadata.teamId", meta.teamId),
+                Filters.eq("nodeType", RESPONSE_NODE),
+            ),
+        ).toList().firstOrNull() as? SaaSMongoHttpResponseDto
+        if (responseDocument == null) {
+            return AutomatonGrabberAddMockResult.Conflict(
+                mockId = mock.id,
+                reason = AutomatonGrabberAddMockResult.Conflict.Reason.RESPONSE_NOT_FOUND,
+                details = listOf("Response is not present in the current API"),
+            )
+        }
+        val responseData = ResponseData(
+            description = responseDocument.description,
+            headers = responseDocument.headers,
+            body = responseDocument.body,
+        )
+        val validationErrors = mock.validateAgainst(responseData)
+        if (validationErrors.isNotEmpty()) {
+            return AutomatonGrabberAddMockResult.Conflict(
+                mockId = mock.id,
+                reason = AutomatonGrabberAddMockResult.Conflict.Reason.INVALID_RESPONSE,
+                details = validationErrors,
+            )
+        }
+        val document = SaaSMongoMockDto(
+            id = ObjectId(),
+            metadata = createNodeMetadata(meta),
+            mockId = mock.id,
+            name = mock.name,
+            description = mock.description,
+            responseId = responseDocument.id,
+            headers = mock.responseData.headers,
+            body = mock.responseData.body,
+        )
+        return try {
+            client.startSession().use { session ->
+                session.startTransaction()
+                try {
+                    val updateResult = collection.replaceOne(
+                        session,
+                        Filters.and(
+                            Filters.eq("_id", responseDocument.id),
+                            Filters.eq("metadata.version", responseDocument.metadata.version),
+                        ),
+                        responseDocument.withUpdatedMetadata(meta, Instant.now()),
+                    )
+                    if (updateResult.matchedCount == 0L) {
+                        session.abortTransaction()
+                        return AutomatonGrabberAddMockResult.Conflict(
+                            mockId = mock.id,
+                            reason = AutomatonGrabberAddMockResult.Conflict.Reason.RESPONSE_CONCURRENT_MODIFICATION,
+                            details = listOf("Response was changed or deleted concurrently"),
+                        )
+                    }
+                    collection.insertOne(session, document)
+                    session.commitTransaction()
+                } catch (exception: Throwable) {
+                    session.abortTransaction()
+                    throw exception
+                }
+            }
+            AutomatonGrabberAddMockResult.Added(mock)
+        } catch (exception: MongoWriteException) {
+            AutomatonGrabberAddMockResult.Conflict(
+                mockId = mock.id,
+                reason = AutomatonGrabberAddMockResult.Conflict.Reason.DUPLICATE_ID,
+                details = listOfNotNull(exception.message),
             )
         }
     }
@@ -261,6 +367,7 @@ internal class SaaSMongoStorage(
             is SaaSMongoServerDto -> copy(metadata = updatedMetadata)
             is SaaSMongoHttpRequestDto -> copy(metadata = updatedMetadata)
             is SaaSMongoHttpResponseDto -> copy(metadata = updatedMetadata)
+            is SaaSMongoMockDto -> copy(metadata = updatedMetadata)
         }
     }
 
@@ -553,6 +660,7 @@ internal class SaaSMongoStorage(
                     statusCode = document.statusCode,
                 )
             }
+            is SaaSMongoMockDto -> throw IllegalArgumentException("Mock does not have an API node key")
         }
     }
 
@@ -692,6 +800,7 @@ internal class SaaSMongoStorage(
         const val SERVER_NODE = "server"
         const val HTTP_REQUEST_NODE = "http_request"
         const val RESPONSE_NODE = "http_response"
+        const val MOCK_NODE = "mock"
         const val INITIAL_VERSION = 1L
     }
 }

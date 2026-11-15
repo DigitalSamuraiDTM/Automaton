@@ -1,5 +1,6 @@
 package com.digitalsamurai.automaton.grabber.storage.api
 
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
 
 public interface AutomatonGrabberStorageMeta
@@ -25,4 +26,16 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
         request: AutomatonGrabberParsedApi,
         meta: M,
     ): AutomatonGrabberSyncApiResult
+
+    /**
+     * Adds a mock after validating its response and project-wide identifier.
+     *
+     * @param mock mock to persist.
+     * @param meta metadata required by the storage.
+     * @return added mock or a conflict without persisted changes.
+     */
+    public suspend fun addMock(
+        mock: AutomatonGrabberMock,
+        meta: M,
+    ): AutomatonGrabberAddMockResult
 }
