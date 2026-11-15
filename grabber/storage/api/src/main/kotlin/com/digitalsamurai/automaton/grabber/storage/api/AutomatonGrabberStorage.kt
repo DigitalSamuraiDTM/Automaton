@@ -7,14 +7,22 @@ public interface AutomatonGrabberStorageMeta
 public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
 
     /**
-     * Synchronizes the parsed API using storage-specific metadata.
+     * Reads all server trees available in the storage scope.
+     *
+     * @param meta metadata defining the storage scope.
+     * @return parsed API representation reconstructed from stored server trees.
+     */
+    public suspend fun getApi(meta: M): AutomatonGrabberParsedApi
+
+    /**
+     * Inserts independent server trees from the parsed API.
      *
      * @param request parsed API specification.
      * @param meta metadata required by the storage.
-     * @return Unit after the synchronization request is handled.
+     * @return insertion status of every server tree, including partial writes.
      */
-    public fun sync(
+    public suspend fun insertApi(
         request: AutomatonGrabberParsedApi,
         meta: M,
-    )
+    ): AutomatonGrabberInsertResult
 }

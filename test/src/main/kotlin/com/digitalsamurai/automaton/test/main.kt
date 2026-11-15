@@ -87,7 +87,7 @@ private suspend fun checkCreator() {
  *
  * @return Unit after the specification is parsed, synchronized and printed.
  */
-private fun checkGrabber() {
+private suspend fun checkGrabber() {
     val storageFactory = Automaton.grabber.storages.mongo {
         connectionString = "mongodb://localhost:27017"
         databaseName = "automaton"

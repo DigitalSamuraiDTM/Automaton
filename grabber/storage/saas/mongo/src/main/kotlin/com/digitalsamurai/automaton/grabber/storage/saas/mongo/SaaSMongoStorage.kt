@@ -3,12 +3,16 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.ResponseData
+import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberInsertResult
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
+import com.mongodb.MongoBulkWriteException
 import com.mongodb.client.MongoClient
 import com.mongodb.client.MongoCollection
 import com.mongodb.client.model.Filters
 import com.mongodb.client.model.IndexOptions
 import com.mongodb.client.model.Indexes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.bson.Document
 import org.bson.types.ObjectId
@@ -23,6 +27,7 @@ internal class SaaSMongoStorage(
     private val json = Json {
         classDiscriminator = "_kind"
         encodeDefaults = true
+        ignoreUnknownKeys = true
     }
 
     init {
@@ -77,23 +82,107 @@ internal class SaaSMongoStorage(
     }
 
     /**
-     * Saves the parsed API as independent server, request and response document trees.
+     * Reads and reconstructs all server trees owned by the team.
+     * The API info is empty because MongoDB has no API root document.
+     *
+     * @param meta MongoDB storage metadata containing the team identifier.
+     * @return API representation containing all stored server trees.
+     */
+    override suspend fun getApi(meta: SaaSMongoStorageMeta): AutomatonGrabberParsedApi {
+        val documents = withContext(Dispatchers.IO) {
+             collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
+        }
+        val servers = documents
+            .filter { it.getString("nodeType") == SERVER_NODE }
+            .sortedBy { it.getString("url") }
+            .map { serverDocument ->
+                val serverId = serverDocument.getObjectId("_id")
+                val requests = documents
+                    .filter {
+                        it.getString("nodeType") == HTTP_REQUEST_NODE &&
+                            it.getObjectId("serverId") == serverId
+                    }
+                    .sortedBy { it.getString("path") }
+                    .map { requestDocument ->
+                        val responseData = Document()
+                        documents
+                            .filter {
+                                it.getString("nodeType") == RESPONSE_NODE &&
+                                    it.getObjectId("requestId") == requestDocument.getObjectId("_id")
+                            }
+                            .sortedBy { it.getInteger("statusCode") }
+                            .forEach { responseDocument ->
+                                responseData[responseDocument.getInteger("statusCode").toString()] = responseDocument
+                            }
+                        val requestWithResponses = Document(requestDocument)
+                            .append("responseData", responseData)
+                        json.decodeFromString(
+                            ParsedApiRequest.Http.serializer(),
+                            requestWithResponses.toJson(),
+                        )
+                    }
+                AutomatonGrabberParsedApi.Server(
+                    name = serverDocument.getString("name"),
+                    url = serverDocument.getString("url"),
+                    requests = requests,
+                )
+            }
+        return AutomatonGrabberParsedApi(
+            info = AutomatonGrabberParsedApi.Info(name = "", description = null),
+            servers = servers,
+        )
+    }
+
+    /**
+     * Inserts every server tree independently and collects acknowledged write results.
      *
      * @param request parsed API specification.
      * @param meta MongoDB storage metadata.
-     * @return Unit after MongoDB acknowledges the insert or when there are no servers to save.
+     * @return insertion result for every server, including partial tree writes.
      */
-    override fun sync(
+    override suspend fun insertApi(
         request: AutomatonGrabberParsedApi,
         meta: SaaSMongoStorageMeta,
-    ) {
-        val documents = createTreeDocuments(request, meta)
+    ): AutomatonGrabberInsertResult {
+        val trees = createTreeDocuments(request, meta)
+        return AutomatonGrabberInsertResult(
+            servers = trees.map { insertTree(it) },
+        )
+    }
+
+    /**
+     * Inserts one server tree and reports a partial write instead of losing its result.
+     *
+     * @param tree server URL and its documents.
+     * @return acknowledged insertion status and error details.
+     */
+    private suspend fun insertTree(tree: TreeDocuments): AutomatonGrabberInsertResult.Server {
         // TODO insertMany не является атомарной транзакцией: при ошибке часть дерева может быть уже записана.
-        // TODO Продумать индексы для чтения дерева по nodeType и родительским ссылкам.
-        if (documents.isNotEmpty()) {
-            collection.insertMany(documents)
+        return try {
+            withContext(Dispatchers.IO) {
+                collection.insertMany(tree.documents)
+            }
+            AutomatonGrabberInsertResult.Server(
+                url = tree.url,
+                status = AutomatonGrabberInsertResult.Status.INSERTED,
+                insertedNodeCount = tree.documents.size,
+                totalNodeCount = tree.documents.size,
+                error = null,
+            )
+        } catch (exception: MongoBulkWriteException) {
+            val insertedCount = exception.writeResult.insertedCount
+            AutomatonGrabberInsertResult.Server(
+                url = tree.url,
+                status = when (insertedCount) {
+                    0 -> AutomatonGrabberInsertResult.Status.NOT_INSERTED
+                    tree.documents.size -> AutomatonGrabberInsertResult.Status.INSERTED
+                    else -> AutomatonGrabberInsertResult.Status.PARTIALLY_INSERTED
+                },
+                insertedNodeCount = insertedCount,
+                totalNodeCount = tree.documents.size,
+                error = exception.message,
+            )
         }
-        println("MONGO SERVER TREES SAVED: ${documents.size} documents")
     }
 
     /**
@@ -161,16 +250,16 @@ internal class SaaSMongoStorage(
      *
      * @param request parsed API specification.
      * @param meta operation execution metadata.
-     * @return documents linked by parent identifiers.
+     * @return server trees with documents linked by parent identifiers.
      */
     private fun createTreeDocuments(
         request: AutomatonGrabberParsedApi,
         meta: SaaSMongoStorageMeta,
-    ): List<Document> {
+    ): List<TreeDocuments> {
         val metadata = createNodeMetadata(meta)
-        val documents = mutableListOf<Document>()
-        request.servers.forEach { server ->
+        return request.servers.map { server ->
             val serverId = ObjectId()
+            val documents = mutableListOf<Document>()
             documents += Document("_id", serverId)
                 .append("nodeType", SERVER_NODE)
                 .append("metadata", createMetadataDocument(metadata))
@@ -185,9 +274,14 @@ internal class SaaSMongoStorage(
                     )
                 }
             }
+            TreeDocuments(url = server.url, documents = documents)
         }
-        return documents
     }
+
+    private data class TreeDocuments(
+        val url: String,
+        val documents: List<Document>,
+    )
 
     /**
      * Creates an HTTP request node and its response child nodes.

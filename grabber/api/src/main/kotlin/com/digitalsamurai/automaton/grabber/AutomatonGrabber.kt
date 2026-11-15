@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.grabber
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
+import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberInsertResult
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
 
@@ -9,16 +10,18 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
 ) {
 
     /**
-     * Synchronizes a parsed API through the configured storage.
+     * Prints the currently stored API and inserts the new server trees.
      *
      * @param request parsed API specification.
      * @param meta metadata required by the storage.
-     * @return Unit after the storage handles the request.
+     * @return insertion status of every server tree.
      */
-    public fun sync(
+    public suspend fun sync(
         request: AutomatonGrabberParsedApi,
         meta: M,
-    ) {
-        storage.sync(request = request, meta = meta)
+    ): AutomatonGrabberInsertResult {
+        val currentApi = storage.getApi(meta)
+        println("GRABBER CURRENT API: $currentApi")
+        return storage.insertApi(request = request, meta = meta)
     }
 }

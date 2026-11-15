@@ -20,7 +20,7 @@ public class OpenApiFileFrontend<M : AutomatonGrabberStorageMeta>(
      * @param meta metadata required by the storage.
      * @return OpenAPI model parsed by Swagger Parser.
      */
-    public fun grab(
+    public suspend fun grab(
         input: OpenApiFileInput,
         meta: M,
     ): OpenAPI {
