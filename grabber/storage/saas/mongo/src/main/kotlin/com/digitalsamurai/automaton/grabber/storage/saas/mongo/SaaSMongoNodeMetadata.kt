@@ -1,29 +1,92 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import org.bson.BsonDateTime
+import org.bson.codecs.kotlinx.BsonDecoder
+import org.bson.codecs.kotlinx.BsonEncoder
 import java.time.Instant
 
-internal data class SaaSMongoNodeMetadata(
-    /** Команда-владелец конкретного узла; размещена на каждом уровне для независимого владения в будущем. */
+@Serializable
+internal data class SaaSMongoNodeMetadataDto(
     val teamId: String,
-
-    /** Источник управления узлом: вручную или конкретной интеграцией. */
-    val management: SaaSManagementMeta,
-
-    /** Пользователь или интеграция, создавшая узел. */
-    val createdBy: SaaSActorMeta,
-
-    /** UTC-время создания узла; не меняется после создания. */
+    val management: SaaSManagementMetaDto,
+    val createdBy: SaaSActorDto,
+    @Serializable(with = InstantAsBsonDateTimeSerializer::class)
     val createdAt: Instant,
-
-    /** Пользователь или интеграция, выполнившая последнее изменение узла. */
-    val updatedBy: SaaSActorMeta,
-
-    /** UTC-время последнего изменения узла; предназначено для аудита. */
+    val updatedBy: SaaSActorDto,
+    @Serializable(with = InstantAsBsonDateTimeSerializer::class)
     val updatedAt: Instant,
-
-    /** Номер ревизии узла для проверки конкурентных изменений через CAS. */
     val version: Long,
-
-    /** Ревизия внешнего источника, из которой получен узел; null при ручном управлении. */
     val sourceRevision: String?,
 )
+
+@Serializable
+internal sealed interface SaaSManagementMetaDto {
+
+    @Serializable
+    data object ManualDto : SaaSManagementMetaDto
+
+    @Serializable
+    data class IntegrationDto(
+        val integrationId: String,
+    ) : SaaSManagementMetaDto
+}
+
+@Serializable
+internal sealed interface SaaSActorDto {
+
+    val id: String
+
+    @Serializable
+    data class UserDto(
+        override val id: String,
+    ) : SaaSActorDto
+
+    @Serializable
+    data class IntegrationDto(
+        override val id: String,
+    ) : SaaSActorDto
+}
+
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+internal object InstantAsBsonDateTimeSerializer : KSerializer<Instant> {
+
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor(
+        "InstantAsBsonDateTime",
+        PrimitiveKind.LONG,
+    )
+
+    /**
+     * Encodes an instant as a BSON date-time value.
+     *
+     * @param encoder BSON encoder.
+     * @param value instant to encode.
+     * @return Unit after encoding the value.
+     */
+    override fun serialize(encoder: Encoder, value: Instant) {
+        when (encoder) {
+            is BsonEncoder -> encoder.encodeBsonValue(BsonDateTime(value.toEpochMilli()))
+            else -> throw SerializationException("Instant is not supported by ${encoder::class}")
+        }
+    }
+
+    /**
+     * Decodes a BSON date-time value into an instant.
+     *
+     * @param decoder BSON decoder.
+     * @return decoded instant.
+     */
+    override fun deserialize(decoder: Decoder): Instant {
+        return when (decoder) {
+            is BsonDecoder -> Instant.ofEpochMilli(decoder.decodeBsonValue().asDateTime().value)
+            else -> throw SerializationException("Instant is not supported by ${decoder::class}")
+        }
+    }
+}

@@ -3,7 +3,7 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageFactory
 import com.digitalsamurai.automaton.grabber.storage.api.GrabberStoragesScope
-import com.mongodb.client.MongoClients
+import com.mongodb.kotlin.client.coroutine.MongoClient
 
 public class SaaSMongoStorageFactory internal constructor() :
     AutomatonGrabberStorageFactory<SaaSMongoStorageMeta> {
@@ -20,10 +20,10 @@ public class SaaSMongoStorageFactory internal constructor() :
      * @return configured storage with hidden MongoDB implementation details.
      */
     override fun build(): AutomatonGrabberStorage<SaaSMongoStorageMeta> {
-        val client = MongoClients.create(connectionString)
+        val client = MongoClient.create(connectionString)
         val collection = client
             .getDatabase(databaseName)
-            .getCollection(collectionName)
+            .getCollection<SaaSMongoNodeDto>(collectionName)
         return SaaSMongoStorage(client = client, collection = collection)
     }
 }

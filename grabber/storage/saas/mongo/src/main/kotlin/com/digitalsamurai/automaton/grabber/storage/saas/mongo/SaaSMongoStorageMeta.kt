@@ -31,14 +31,4 @@ public sealed interface SaaSActorMeta {
     ) : SaaSActorMeta
 }
 
-internal sealed interface SaaSManagementMeta {
-
-    data object Manual : SaaSManagementMeta
-
-    data class Integration(
-        /** Идентификатор интеграции, которой принадлежит управление узлом. */
-        val integrationId: String,
-    ) : SaaSManagementMeta
-}
-
 

@@ -2,7 +2,6 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeChange
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeKey
-import org.bson.Document
 import org.bson.types.ObjectId
 
 internal sealed interface SaaSMongoSyncOperation {
@@ -14,7 +13,7 @@ internal sealed interface SaaSMongoSyncOperation {
 
     data class Insert(
         override val node: AutomatonGrabberNodeKey,
-        val document: Document,
+        val document: SaaSMongoNodeDto,
     ) : SaaSMongoSyncOperation {
         override val changeType = AutomatonGrabberNodeChange.Type.ADDED
         override val changedFields = emptySet<String>()
@@ -23,11 +22,11 @@ internal sealed interface SaaSMongoSyncOperation {
 
     data class Update(
         override val node: AutomatonGrabberNodeKey,
-        val id: ObjectId,
-        override val expectedVersion: Long,
-        val content: Document,
+        val document: SaaSMongoNodeDto,
         override val changedFields: Set<String>,
     ) : SaaSMongoSyncOperation {
+        val id: ObjectId = document.id
+        override val expectedVersion: Long = document.metadata.version
         override val changeType = AutomatonGrabberNodeChange.Type.UPDATED
     }
 
