@@ -138,7 +138,7 @@ internal class SaaSMongoStorage(
      *
      * @param request parsed API specification.
      * @param meta MongoDB storage metadata.
-     * @return insertion result for every server, including partial tree writes.
+     * @return insertion result for every server, including failed transactions.
      */
     override suspend fun insertApi(
         request: AutomatonGrabberParsedApi,
@@ -151,37 +151,35 @@ internal class SaaSMongoStorage(
     }
 
     /**
-     * Inserts one server tree and reports a partial write instead of losing its result.
+     * Atomically inserts one server tree in a MongoDB transaction.
      *
      * @param tree server URL and its documents.
-     * @return acknowledged insertion status and error details.
+     * @return insertion status and error details; a failed transaction contains no inserted nodes.
      */
     private suspend fun insertTree(tree: TreeDocuments): AutomatonGrabberInsertResult.Server {
-        // TODO insertMany не является атомарной транзакцией: при ошибке часть дерева может быть уже записана.
-        return try {
-            withContext(Dispatchers.IO) {
-                collection.insertMany(tree.documents)
+        return client.startSession().use { session ->
+            try {
+                withContext(Dispatchers.IO) {
+                    session.withTransaction {
+                        collection.insertMany(session, tree.documents)
+                    }
+                }
+                AutomatonGrabberInsertResult.Server(
+                    url = tree.url,
+                    status = AutomatonGrabberInsertResult.Status.INSERTED,
+                    insertedNodeCount = tree.documents.size,
+                    totalNodeCount = tree.documents.size,
+                    error = null,
+                )
+            } catch (exception: MongoBulkWriteException) {
+                AutomatonGrabberInsertResult.Server(
+                    url = tree.url,
+                    status = AutomatonGrabberInsertResult.Status.NOT_INSERTED,
+                    insertedNodeCount = 0,
+                    totalNodeCount = tree.documents.size,
+                    error = exception.message,
+                )
             }
-            AutomatonGrabberInsertResult.Server(
-                url = tree.url,
-                status = AutomatonGrabberInsertResult.Status.INSERTED,
-                insertedNodeCount = tree.documents.size,
-                totalNodeCount = tree.documents.size,
-                error = null,
-            )
-        } catch (exception: MongoBulkWriteException) {
-            val insertedCount = exception.writeResult.insertedCount
-            AutomatonGrabberInsertResult.Server(
-                url = tree.url,
-                status = when (insertedCount) {
-                    0 -> AutomatonGrabberInsertResult.Status.NOT_INSERTED
-                    tree.documents.size -> AutomatonGrabberInsertResult.Status.INSERTED
-                    else -> AutomatonGrabberInsertResult.Status.PARTIALLY_INSERTED
-                },
-                insertedNodeCount = insertedCount,
-                totalNodeCount = tree.documents.size,
-                error = exception.message,
-            )
         }
     }
 
