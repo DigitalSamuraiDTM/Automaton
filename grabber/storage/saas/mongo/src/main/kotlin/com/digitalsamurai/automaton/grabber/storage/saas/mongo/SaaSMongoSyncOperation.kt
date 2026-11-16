@@ -2,6 +2,7 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeDto
 import org.bson.types.ObjectId
 
 internal sealed interface SaaSMongoSyncOperation {

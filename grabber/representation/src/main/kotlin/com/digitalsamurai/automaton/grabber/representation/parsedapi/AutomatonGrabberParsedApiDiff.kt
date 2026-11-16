@@ -1,7 +1,5 @@
 package com.digitalsamurai.automaton.grabber.representation.parsedapi
 
-import kotlinx.serialization.Serializable
-
 public data class AutomatonGrabberParsedApiDiff(
     val changes: List<AutomatonGrabberNodeChange>,
 )
@@ -19,22 +17,22 @@ public data class AutomatonGrabberNodeChange(
     }
 }
 
-@Serializable
+
 public sealed interface AutomatonGrabberNodeKey {
 
-    @Serializable
+
     public data class Server(
         val url: String,
     ) : AutomatonGrabberNodeKey
 
-    @Serializable
+
     public data class HttpRequest(
         val serverUrl: String,
         val type: HttpRequestType,
         val path: String,
     ) : AutomatonGrabberNodeKey
 
-    @Serializable
+
     public data class Response(
         val serverUrl: String,
         val requestType: HttpRequestType,

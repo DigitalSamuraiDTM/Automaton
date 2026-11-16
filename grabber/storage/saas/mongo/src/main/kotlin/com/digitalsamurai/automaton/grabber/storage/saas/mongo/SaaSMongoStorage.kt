@@ -15,6 +15,17 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.ResponseDat
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
 import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSActorDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSManagementMetaDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoHttpRequestDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoHttpResponseDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoMockDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeMetadataDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoServerDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoTreeDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.toDomain
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.toDto
 import com.mongodb.MongoWriteException
 import com.mongodb.client.model.Filters
 import com.mongodb.client.model.IndexOptions
@@ -129,17 +140,17 @@ internal class SaaSMongoStorage(
                             .associate { responseDocument ->
                                 responseDocument.statusCode to ResponseData(
                                     description = responseDocument.description,
-                                    headers = responseDocument.headers,
-                                    body = responseDocument.body,
+                                    headers = responseDocument.headers.map { it.toDomain() },
+                                    body = responseDocument.body?.toDomain(),
                                     id = responseDocument.id.toHexString(),
                                 )
                             }
                         ParsedApiRequest.Http(
                             path = requestDocument.path,
-                            pathParameters = requestDocument.pathParameters,
-                            type = requestDocument.type,
+                            pathParameters = requestDocument.pathParameters.toDomain(),
+                            type = requestDocument.type.toDomain(),
                             description = requestDocument.description,
-                            requestData = requestDocument.requestData,
+                            requestData = requestDocument.requestData.toDomain(),
                             responseData = responseData,
                         )
                     }
@@ -232,8 +243,8 @@ internal class SaaSMongoStorage(
                 )
             val responseData = ResponseData(
                 description = responseDocument.description,
-                headers = responseDocument.headers,
-                body = responseDocument.body,
+                headers = responseDocument.headers.map { it.toDomain() },
+                body = responseDocument.body?.toDomain(),
             )
             val validationErrors = mock.validateAgainst(responseData)
             if (validationErrors.isNotEmpty()) {
@@ -251,7 +262,7 @@ internal class SaaSMongoStorage(
                 description = mock.description,
                 responseId = responseDocument.id,
                 headers = mock.responseData.headers,
-                body = mock.responseData.body,
+                body = mock.responseData.body?.toDto(),
             )
             client.startSession().use { session ->
                 session.startTransaction()
@@ -449,9 +460,9 @@ internal class SaaSMongoStorage(
                             operations += SaaSMongoSyncOperation.Update(
                                 node = node,
                                 document = (current as SaaSMongoHttpRequestDto).copy(
-                                    pathParameters = request.pathParameters,
+                                    pathParameters = request.pathParameters.toDto(),
                                     description = request.description,
-                                    requestData = request.requestData,
+                                    requestData = request.requestData.toDto(),
                                 ),
                                 changedFields = change.changedFields,
                             )
@@ -472,8 +483,8 @@ internal class SaaSMongoStorage(
                                 metadata = metadata,
                                 statusCode = node.statusCode,
                                 description = response.description,
-                                headers = response.headers,
-                                body = response.body,
+                                headers = response.headers.map { it.toDto() },
+                                body = response.body?.toDto(),
                             )
                             operations += SaaSMongoSyncOperation.Insert(node = node, document = document)
                         }
@@ -483,8 +494,8 @@ internal class SaaSMongoStorage(
                                 node = node,
                                 document = (current as SaaSMongoHttpResponseDto).copy(
                                     description = response.description,
-                                    headers = response.headers,
-                                    body = response.body,
+                                    headers = response.headers.map { it.toDto() },
+                                    body = response.body?.toDto(),
                                 ),
                                 changedFields = change.changedFields,
                             )
@@ -645,7 +656,7 @@ internal class SaaSMongoStorage(
                     .first { it.id == document.serverId }
                 AutomatonGrabberNodeKey.HttpRequest(
                     serverUrl = server.url,
-                    type = document.type,
+                    type = document.type.toDomain(),
                     path = document.path,
                 )
             }
@@ -656,7 +667,7 @@ internal class SaaSMongoStorage(
                     .first { it.id == request.serverId }
                 AutomatonGrabberNodeKey.Response(
                     serverUrl = server.url,
-                    requestType = request.type,
+                    requestType = request.type.toDomain(),
                     path = request.path,
                     statusCode = document.statusCode,
                 )
@@ -769,10 +780,10 @@ internal class SaaSMongoStorage(
             serverId = serverId,
             metadata = metadata,
             path = request.path,
-            pathParameters = request.pathParameters,
-            type = request.type,
+            pathParameters = request.pathParameters.toDto(),
+            type = request.type.toDto(),
             description = request.description,
-            requestData = request.requestData,
+            requestData = request.requestData.toDto(),
         )
         val responseDocuments = request.responseData.map { (statusCode, response) ->
             SaaSMongoHttpResponseDto(
@@ -781,8 +792,8 @@ internal class SaaSMongoStorage(
                 metadata = metadata,
                 statusCode = statusCode,
                 description = response.description,
-                headers = response.headers,
-                body = response.body,
+                headers = response.headers.map { it.toDto() },
+                body = response.body?.toDto(),
             )
         }
         return listOf(requestDocument) + responseDocuments

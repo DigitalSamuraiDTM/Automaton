@@ -3,6 +3,7 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageFactory
 import com.digitalsamurai.automaton.grabber.storage.api.GrabberStoragesScope
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeDto
 import com.mongodb.kotlin.client.coroutine.MongoClient
 
 public class SaaSMongoStorageFactory internal constructor() :
