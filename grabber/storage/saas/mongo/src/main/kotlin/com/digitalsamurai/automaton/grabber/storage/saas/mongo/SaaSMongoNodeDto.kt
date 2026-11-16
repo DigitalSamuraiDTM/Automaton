@@ -1,11 +1,11 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
-import com.digitalsamurai.automaton.grabber.representation.Body
-import com.digitalsamurai.automaton.grabber.representation.Header
-import com.digitalsamurai.automaton.grabber.representation.HttpRequestType
-import com.digitalsamurai.automaton.grabber.representation.MockResponseBody
-import com.digitalsamurai.automaton.grabber.representation.PathSchema
-import com.digitalsamurai.automaton.grabber.representation.RequestData
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.Body
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.Header
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
+import com.digitalsamurai.automaton.grabber.representation.mocks.MockResponseBody
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.PathSchema
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.RequestData
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

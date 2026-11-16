@@ -1,7 +1,7 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeChange
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeKey
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
 import org.bson.types.ObjectId
 
 internal sealed interface SaaSMongoSyncOperation {
@@ -40,8 +40,3 @@ internal sealed interface SaaSMongoSyncOperation {
     }
 }
 
-internal class SaaSMongoSyncConflictException(
-    val node: AutomatonGrabberNodeKey,
-    val expectedVersion: Long?,
-    override val message: String?,
-) : RuntimeException(message)

@@ -1,4 +1,4 @@
-package com.digitalsamurai.automaton.grabber.representation
+package com.digitalsamurai.automaton.grabber.representation.parsedapi
 
 import kotlinx.serialization.Serializable
 

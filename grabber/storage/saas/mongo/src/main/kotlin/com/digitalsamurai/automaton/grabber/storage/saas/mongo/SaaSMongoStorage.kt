@@ -1,17 +1,20 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberMock
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeChange
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberNodeKey
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApiDiff
-import com.digitalsamurai.automaton.grabber.representation.ParsedApiRequest
-import com.digitalsamurai.automaton.grabber.representation.ResponseData
-import com.digitalsamurai.automaton.grabber.representation.compare
-import com.digitalsamurai.automaton.grabber.representation.validateAgainst
-import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberAddMockResult
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
+import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
+import com.digitalsamurai.automaton.grabber.representation.mocks.validateAgainst
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ResponseData
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
+import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
-import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberSyncApiResult
 import com.mongodb.MongoWriteException
 import com.mongodb.client.model.Filters
 import com.mongodb.client.model.IndexOptions
@@ -92,11 +95,15 @@ internal class SaaSMongoStorage(
      * The API info is empty because MongoDB has no API root document.
      *
      * @param meta MongoDB storage metadata containing the team identifier.
-     * @return API representation containing all stored server trees.
+     * @return stored server trees or a typed read error.
      */
-    override suspend fun getApi(meta: SaaSMongoStorageMeta): AutomatonGrabberParsedApi {
-        val documents = collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
-        return toParsedApi(documents)
+    override suspend fun getApi(
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, AutomatonGrabberGetApiException> {
+        return runCatching(errorMapper = { AutomatonGrabberGetApiException.Storage(it) }) {
+            val documents = collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
+            toParsedApi(documents)
+        }
     }
 
     /**
@@ -153,37 +160,35 @@ internal class SaaSMongoStorage(
      *
      * @param request desired API specification.
      * @param meta MongoDB storage metadata.
-     * @return domain diff after applying it, or a conflict after a complete transaction rollback.
+     * @return applied domain diff or a typed synchronization error.
      */
     override suspend fun syncApi(
         request: AutomatonGrabberParsedApi,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberSyncApiResult {
-        val currentDocuments = collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
-        val managedDocuments = currentDocuments.filter { it !is SaaSMongoMockDto && isManaged(it, meta) }
-        val diff = toParsedApi(managedDocuments).compare(request)
-        val operations = createWriteOperations(diff, request, managedDocuments, meta)
-        if (operations.isEmpty()) {
-            return AutomatonGrabberSyncApiResult.Applied(diff)
-        }
-        return try {
-            client.startSession().use { session ->
-                session.startTransaction()
-                try {
-                    applySyncOperations(session, operations, meta)
-                    session.commitTransaction()
-                } catch (exception: Throwable) {
-                    session.abortTransaction()
-                    throw exception
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberSyncException
+                    ?: AutomatonGrabberSyncException.Storage(exception)
+            },
+        ) {
+            val currentDocuments = collection.find(Filters.eq("metadata.teamId", meta.teamId)).toList()
+            val managedDocuments = currentDocuments.filter { it !is SaaSMongoMockDto && isManaged(it, meta) }
+            val diff = toParsedApi(managedDocuments).compare(request)
+            val operations = createWriteOperations(diff, request, managedDocuments, meta)
+            if (operations.isNotEmpty()) {
+                client.startSession().use { session ->
+                    session.startTransaction()
+                    try {
+                        applySyncOperations(session, operations, meta)
+                        session.commitTransaction()
+                    } catch (exception: Throwable) {
+                        session.abortTransaction()
+                        throw exception
+                    }
                 }
             }
-            AutomatonGrabberSyncApiResult.Applied(diff)
-        } catch (exception: SaaSMongoSyncConflictException) {
-            AutomatonGrabberSyncApiResult.Conflict(
-                node = exception.node,
-                expectedVersion = exception.expectedVersion,
-                reason = exception.message,
-            )
+            diff
         }
     }
 
@@ -192,62 +197,62 @@ internal class SaaSMongoStorage(
      *
      * @param mock mock with concrete response values.
      * @param meta MongoDB storage metadata.
-     * @return added mock, or a validation, uniqueness or concurrency conflict.
+     * @return added mock or a typed validation, uniqueness, concurrency or storage error.
      */
     override suspend fun addMock(
         mock: AutomatonGrabberMock,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberAddMockResult {
-        val responseId = try {
-            ObjectId(mock.responseId)
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-        if (responseId == null) {
-            return AutomatonGrabberAddMockResult.Conflict(
-                mockId = mock.id,
-                reason = AutomatonGrabberAddMockResult.Conflict.Reason.RESPONSE_NOT_FOUND,
-                details = listOf("Response identifier is invalid"),
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberAddMockException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberAddMockException
+                    ?: AutomatonGrabberAddMockException.Storage(exception)
+            },
+        ) {
+            val responseId = try {
+                ObjectId(mock.responseId)
+            } catch (_: IllegalArgumentException) {
+                throw AutomatonGrabberAddMockException.ResponseNotFound(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                    details = listOf("Response identifier is invalid"),
+                )
+            }
+            val responseDocument = collection.find(
+                Filters.and(
+                    Filters.eq("_id", responseId),
+                    Filters.eq("metadata.teamId", meta.teamId),
+                    Filters.eq("nodeType", RESPONSE_NODE),
+                ),
+            ).toList().firstOrNull() as? SaaSMongoHttpResponseDto
+                ?: throw AutomatonGrabberAddMockException.ResponseNotFound(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                    details = listOf("Response is not present in the current API"),
+                )
+            val responseData = ResponseData(
+                description = responseDocument.description,
+                headers = responseDocument.headers,
+                body = responseDocument.body,
             )
-        }
-        val responseDocument = collection.find(
-            Filters.and(
-                Filters.eq("_id", responseId),
-                Filters.eq("metadata.teamId", meta.teamId),
-                Filters.eq("nodeType", RESPONSE_NODE),
-            ),
-        ).toList().firstOrNull() as? SaaSMongoHttpResponseDto
-        if (responseDocument == null) {
-            return AutomatonGrabberAddMockResult.Conflict(
+            val validationErrors = mock.validateAgainst(responseData)
+            if (validationErrors.isNotEmpty()) {
+                throw AutomatonGrabberAddMockException.InvalidResponse(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                    details = validationErrors,
+                )
+            }
+            val document = SaaSMongoMockDto(
+                id = ObjectId(),
+                metadata = createNodeMetadata(meta),
                 mockId = mock.id,
-                reason = AutomatonGrabberAddMockResult.Conflict.Reason.RESPONSE_NOT_FOUND,
-                details = listOf("Response is not present in the current API"),
+                name = mock.name,
+                description = mock.description,
+                responseId = responseDocument.id,
+                headers = mock.responseData.headers,
+                body = mock.responseData.body,
             )
-        }
-        val responseData = ResponseData(
-            description = responseDocument.description,
-            headers = responseDocument.headers,
-            body = responseDocument.body,
-        )
-        val validationErrors = mock.validateAgainst(responseData)
-        if (validationErrors.isNotEmpty()) {
-            return AutomatonGrabberAddMockResult.Conflict(
-                mockId = mock.id,
-                reason = AutomatonGrabberAddMockResult.Conflict.Reason.INVALID_RESPONSE,
-                details = validationErrors,
-            )
-        }
-        val document = SaaSMongoMockDto(
-            id = ObjectId(),
-            metadata = createNodeMetadata(meta),
-            mockId = mock.id,
-            name = mock.name,
-            description = mock.description,
-            responseId = responseDocument.id,
-            headers = mock.responseData.headers,
-            body = mock.responseData.body,
-        )
-        return try {
             client.startSession().use { session ->
                 session.startTransaction()
                 try {
@@ -260,27 +265,23 @@ internal class SaaSMongoStorage(
                         responseDocument.withUpdatedMetadata(meta, Instant.now()),
                     )
                     if (updateResult.matchedCount == 0L) {
-                        session.abortTransaction()
-                        return AutomatonGrabberAddMockResult.Conflict(
+                        throw AutomatonGrabberAddMockException.ResponseConcurrentModification(
                             mockId = mock.id,
-                            reason = AutomatonGrabberAddMockResult.Conflict.Reason.RESPONSE_CONCURRENT_MODIFICATION,
-                            details = listOf("Response was changed or deleted concurrently"),
+                            responseId = mock.responseId,
                         )
                     }
-                    collection.insertOne(session, document)
+                    try {
+                        collection.insertOne(session, document)
+                    } catch (exception: MongoWriteException) {
+                        throw AutomatonGrabberAddMockException.DuplicateId(mock.id, exception)
+                    }
                     session.commitTransaction()
                 } catch (exception: Throwable) {
                     session.abortTransaction()
                     throw exception
                 }
             }
-            AutomatonGrabberAddMockResult.Added(mock)
-        } catch (exception: MongoWriteException) {
-            AutomatonGrabberAddMockResult.Conflict(
-                mockId = mock.id,
-                reason = AutomatonGrabberAddMockResult.Conflict.Reason.DUPLICATE_ID,
-                details = listOfNotNull(exception.message),
-            )
+            mock
         }
     }
 
@@ -312,10 +313,10 @@ internal class SaaSMongoStorage(
                             operation.document.withUpdatedMetadata(meta, timestamp),
                         )
                         if (result.matchedCount == 0L) {
-                            throw SaaSMongoSyncConflictException(
+                            throw AutomatonGrabberSyncException.Conflict(
                                 node = operation.node,
                                 expectedVersion = operation.expectedVersion,
-                                message = "Node was changed or deleted concurrently",
+                                reason = "Node was changed or deleted concurrently",
                             )
                         }
                     }
@@ -328,19 +329,19 @@ internal class SaaSMongoStorage(
                             ),
                         )
                         if (result.deletedCount == 0L) {
-                            throw SaaSMongoSyncConflictException(
+                            throw AutomatonGrabberSyncException.Conflict(
                                 node = operation.node,
                                 expectedVersion = operation.expectedVersion,
-                                message = "Node was changed or deleted concurrently",
+                                reason = "Node was changed or deleted concurrently",
                             )
                         }
                     }
                 }
             } catch (exception: MongoWriteException) {
-                throw SaaSMongoSyncConflictException(
+                throw AutomatonGrabberSyncException.Conflict(
                     node = operation.node,
                     expectedVersion = operation.expectedVersion,
-                    message = exception.message,
+                    reason = exception.message,
                 )
             }
         }

@@ -1,16 +1,16 @@
 package com.digitalsamurai.automaton.grabber.frontend.openapi.file
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
-import com.digitalsamurai.automaton.grabber.representation.Body
-import com.digitalsamurai.automaton.grabber.representation.Header
-import com.digitalsamurai.automaton.grabber.representation.HttpRequestType
-import com.digitalsamurai.automaton.grabber.representation.JsonSchema
-import com.digitalsamurai.automaton.grabber.representation.ParsedApiRequest
-import com.digitalsamurai.automaton.grabber.representation.PathSchema
-import com.digitalsamurai.automaton.grabber.representation.QuerySchema
-import com.digitalsamurai.automaton.grabber.representation.RequestData
-import com.digitalsamurai.automaton.grabber.representation.ResponseData
-import com.digitalsamurai.automaton.grabber.representation.SchemaValue
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.Body
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.Header
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.JsonSchema
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.PathSchema
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.QuerySchema
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.RequestData
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ResponseData
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.SchemaValue
 import io.swagger.v3.oas.models.Components
 import io.swagger.v3.oas.models.OpenAPI
 import io.swagger.v3.oas.models.Operation

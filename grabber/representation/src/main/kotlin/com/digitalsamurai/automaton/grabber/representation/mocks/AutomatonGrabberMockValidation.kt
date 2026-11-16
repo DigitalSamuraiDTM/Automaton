@@ -1,4 +1,9 @@
-package com.digitalsamurai.automaton.grabber.representation
+package com.digitalsamurai.automaton.grabber.representation.mocks
+
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.Body
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.JsonSchema
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ResponseData
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.SchemaValue
 
 /**
  * Validates concrete mock response values against the current response schema.
@@ -42,7 +47,7 @@ private fun MockJsonValue.validateAgainst(schema: SchemaValue, path: String): Li
     return when (schema) {
         SchemaValue.StringValue -> if (this is MockJsonValue.StringValue) emptyList() else typeError(path, "string")
         SchemaValue.IntegerValue -> if (this is MockJsonValue.IntegerValue) emptyList() else typeError(path, "integer")
-        SchemaValue.NumberValue -> if (this is MockJsonValue.NumberValue || this is MockJsonValue.IntegerValue) {
+        SchemaValue.NumberValue -> if (this is MockJsonValue.LongValue || this is MockJsonValue.IntegerValue) {
             emptyList()
         } else {
             typeError(path, "number")

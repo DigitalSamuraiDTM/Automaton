@@ -1,9 +1,11 @@
 package com.digitalsamurai.automaton.grabber.frontend.openapi.file
 
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberParsedApi
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
+import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
-import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberSyncApiResult
 import io.swagger.parser.OpenAPIParser
 import io.swagger.v3.oas.models.OpenAPI
 import java.io.File
@@ -19,16 +21,21 @@ public class OpenApiFileFrontend<M : AutomatonGrabberStorageMeta>(
      *
      * @param input file containing the OpenAPI specification.
      * @param meta metadata required by the storage.
-     * @return OpenAPI model parsed by Swagger Parser.
+     * @return applied diff, a document error or a synchronization error.
      */
     public suspend fun grab(
         input: OpenApiFileInput,
         meta: M,
-    ): AutomatonGrabberSyncApiResult {
-        val openApi = parse(input.file)
-        val request = parsedApiMapper.getParsedApi(openApi)
-        val syncResult = grabber.sync(request = request, meta = meta)
-        return syncResult
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberException> {
+        val requestResult = runCatching(
+            errorMapper = { AutomatonGrabberOpenApiException.InvalidDocument(it) },
+        ) {
+            parsedApiMapper.getParsedApi(parse(input.file))
+        }
+        return when (requestResult) {
+            is AutomatonGrabberResult.Success -> grabber.sync(request = requestResult.value, meta = meta)
+            is AutomatonGrabberResult.Failure -> AutomatonGrabberResult.Failure(requestResult.error)
+        }
     }
 
     /**

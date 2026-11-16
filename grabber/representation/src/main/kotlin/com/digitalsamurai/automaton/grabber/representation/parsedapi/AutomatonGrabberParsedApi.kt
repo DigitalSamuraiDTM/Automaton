@@ -1,7 +1,8 @@
-package com.digitalsamurai.automaton.grabber.representation
+package com.digitalsamurai.automaton.grabber.representation.parsedapi
 
 import kotlinx.serialization.Serializable
 
+// TODO перенос файлов в другой модуль запрещен, потому что это ломает совместимость работы с БД, так как БД хранит пакет класса для десериализации
 @Serializable
 public data class AutomatonGrabberParsedApi(
     val info: Info,
