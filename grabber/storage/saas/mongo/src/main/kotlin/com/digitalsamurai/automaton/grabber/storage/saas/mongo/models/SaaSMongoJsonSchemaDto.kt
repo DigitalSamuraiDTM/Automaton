@@ -1,20 +1,17 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo.models
 
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.JsonSchema
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 internal sealed interface SaaSMongoJsonSchemaDto : SaaSMongoSchemaDto {
 
     @Serializable
-    @SerialName("com.digitalsamurai.automaton.grabber.representation.JsonSchema.ArrayValue")
     data class ArrayValueDto(
         val items: SaaSMongoSchemaValueDto,
     ) : SaaSMongoJsonSchemaDto, SaaSMongoSchemaValueDto
 
     @Serializable
-    @SerialName("com.digitalsamurai.automaton.grabber.representation.JsonSchema.ObjectValue")
     data class ObjectValueDto(
         val properties: Map<String, SaaSMongoSchemaValueDto> = emptyMap(),
         val required: Set<String> = emptySet(),

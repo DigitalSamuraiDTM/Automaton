@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 import org.bson.types.ObjectId
 
 @Serializable
-@SerialName("com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoMockDto")
 internal data class SaaSMongoMockDto(
     @SerialName("_id")
     @Contextual

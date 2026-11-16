@@ -6,7 +6,6 @@ import kotlinx.serialization.Serializable
 import org.bson.types.ObjectId
 
 @Serializable
-@SerialName("com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoHttpResponseDto")
 internal data class SaaSMongoHttpResponseDto(
     @SerialName("_id")
     @Contextual

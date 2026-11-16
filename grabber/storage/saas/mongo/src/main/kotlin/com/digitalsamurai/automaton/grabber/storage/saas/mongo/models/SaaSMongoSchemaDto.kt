@@ -2,7 +2,6 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo.models
 
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.JsonSchema
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.SchemaValue
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -12,19 +11,15 @@ internal sealed interface SaaSMongoSchemaDto
 internal sealed interface SaaSMongoSchemaValueDto : SaaSMongoSchemaDto {
 
     @Serializable
-    @SerialName("com.digitalsamurai.automaton.grabber.representation.SchemaValue.StringValue")
     data object StringValueDto : SaaSMongoSchemaValueDto
 
     @Serializable
-    @SerialName("com.digitalsamurai.automaton.grabber.representation.SchemaValue.IntegerValue")
     data object IntegerValueDto : SaaSMongoSchemaValueDto
 
     @Serializable
-    @SerialName("com.digitalsamurai.automaton.grabber.representation.SchemaValue.NumberValue")
     data object NumberValueDto : SaaSMongoSchemaValueDto
 
     @Serializable
-    @SerialName("com.digitalsamurai.automaton.grabber.representation.SchemaValue.BooleanValue")
     data object BooleanValueDto : SaaSMongoSchemaValueDto
 }
 
