@@ -47,3 +47,24 @@ internal fun MockJsonValue.toDto(): SaaSMongoMockJsonValueDto = when (this) {
 
     MockJsonValue.NullValue -> SaaSMongoMockJsonValueDto.NullValueDto
 }
+
+/**
+ * Converts a stored mock JSON value into its domain representation.
+ *
+ * @return domain mock JSON value.
+ */
+internal fun SaaSMongoMockJsonValueDto.toDomain(): MockJsonValue = when (this) {
+    is SaaSMongoMockJsonValueDto.StringValueDto -> MockJsonValue.StringValue(value)
+    is SaaSMongoMockJsonValueDto.IntegerValueDto -> MockJsonValue.IntegerValue(value)
+    is SaaSMongoMockJsonValueDto.LongValueDto -> MockJsonValue.LongValue(value)
+    is SaaSMongoMockJsonValueDto.BooleanValueDto -> MockJsonValue.BooleanValue(value)
+    is SaaSMongoMockJsonValueDto.ObjectValueDto -> MockJsonValue.ObjectValue(
+        properties = properties.mapValues { (_, property) -> property.toDomain() },
+    )
+
+    is SaaSMongoMockJsonValueDto.ArrayValueDto -> MockJsonValue.ArrayValue(
+        items = items.map { it.toDomain() },
+    )
+
+    SaaSMongoMockJsonValueDto.NullValueDto -> MockJsonValue.NullValue
+}

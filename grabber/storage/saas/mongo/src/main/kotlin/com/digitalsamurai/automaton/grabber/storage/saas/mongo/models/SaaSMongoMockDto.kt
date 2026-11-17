@@ -1,5 +1,7 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo.models
 
+import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
+import com.digitalsamurai.automaton.grabber.representation.mocks.MockResponseData
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -18,6 +20,26 @@ internal data class SaaSMongoMockDto(
     val responseId: ObjectId,
     val headers: Map<String, String>,
     val body: SaaSMongoMockResponseBodyDto?,
+    val status: SaaSMongoMockStatusDto,
 ) : SaaSMongoNodeDto {
     override val nodeType: String = "mock"
+}
+
+/**
+ * Converts a stored mock into its domain representation.
+ *
+ * @return domain mock with its persisted statuses.
+ */
+internal fun SaaSMongoMockDto.toDomain(): AutomatonGrabberMock {
+    return AutomatonGrabberMock(
+        id = mockId,
+        name = name,
+        description = description,
+        responseData = MockResponseData(
+            headers = headers,
+            body = body?.toDomain(),
+        ),
+        responseId = responseId.toHexString(),
+        status = status.toDomain(),
+    )
 }

@@ -5,6 +5,7 @@ import java.util.UUID
 /**
  * @param id при добавлении задаёт идентификатор нового мока, при обновлении — идентификатор существующего мока.
  * @param responseId при добавлении задаёт родительский ответ, при обновлении — текущий родительский ответ мока.
+ * @param status жизненный статус и статус валидации, вычисляемые доменными политиками операций.
  */
 public data class AutomatonGrabberMock(
     val id: String = UUID.randomUUID().toString(),
@@ -12,6 +13,7 @@ public data class AutomatonGrabberMock(
     val description: String?,
     val responseData: MockResponseData,
     val responseId: String,
+    val status: AutomatonGrabberMockStatus = AutomatonGrabberMockStatus(),
 )
 
 public data class MockResponseData(

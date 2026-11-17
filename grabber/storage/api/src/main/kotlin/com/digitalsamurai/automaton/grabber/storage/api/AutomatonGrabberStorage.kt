@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.grabber.storage.api
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
@@ -48,16 +49,16 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
      * @return added mock or a typed addition error.
      */
     @Throws(
-        AutomatonGrabberAddMockException.ResponseNotFound::class,
-        AutomatonGrabberAddMockException.InvalidResponse::class,
+        AutomatonGrabberException.ResponseNotFound::class,
+        AutomatonGrabberException.InvalidResponse::class,
         AutomatonGrabberAddMockException.DuplicateId::class,
-        AutomatonGrabberAddMockException.ResponseConcurrentModification::class,
+        AutomatonGrabberException.ResponseConcurrentModification::class,
         AutomatonGrabberAddMockException.Storage::class,
     )
     public suspend fun addMock(
         mock: AutomatonGrabberMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberAddMockException>
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
 
     /**
      * Updates an existing mock after validating it against its current parent response.
@@ -67,15 +68,15 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
      * @return updated mock or a typed validation, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberUpdateMockException.MockNotFound::class,
-        AutomatonGrabberUpdateMockException.ResponseNotFound::class,
-        AutomatonGrabberUpdateMockException.InvalidResponse::class,
-        AutomatonGrabberUpdateMockException.MockConcurrentModification::class,
-        AutomatonGrabberUpdateMockException.ResponseConcurrentModification::class,
+        AutomatonGrabberException.MockNotFound::class,
+        AutomatonGrabberException.ResponseNotFound::class,
+        AutomatonGrabberException.InvalidResponse::class,
+        AutomatonGrabberException.MockConcurrentModification::class,
+        AutomatonGrabberException.ResponseConcurrentModification::class,
         AutomatonGrabberUpdateMockException.Storage::class,
     )
     public suspend fun updateMock(
         mock: AutomatonGrabberMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberUpdateMockException>
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
 }
