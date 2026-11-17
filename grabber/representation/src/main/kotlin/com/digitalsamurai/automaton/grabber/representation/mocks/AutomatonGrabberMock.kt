@@ -3,8 +3,8 @@ package com.digitalsamurai.automaton.grabber.representation.mocks
 import java.util.UUID
 
 /**
- * @param id можно передать свой собственный айди или будет сгенерирован случайны
- * @param responseId идентификатор сетевого запроса, которому будет принадлежать мок
+ * @param id при добавлении задаёт идентификатор нового мока, при обновлении — идентификатор существующего мока.
+ * @param responseId при добавлении задаёт родительский ответ, при обновлении — текущий родительский ответ мока.
  */
 public data class AutomatonGrabberMock(
     val id: String = UUID.randomUUID().toString(),

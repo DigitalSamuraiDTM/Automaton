@@ -76,3 +76,51 @@ public sealed class AutomatonGrabberAddMockException(
         cause = cause,
     )
 }
+
+public sealed class AutomatonGrabberUpdateMockException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public data class MockNotFound(
+        val mockId: String,
+        val responseId: String,
+    ) : AutomatonGrabberUpdateMockException(
+        message = "Mock '$mockId' linked to response '$responseId' was not found",
+    )
+
+    public data class ResponseNotFound(
+        val mockId: String,
+        val responseId: String,
+        val details: List<String>,
+    ) : AutomatonGrabberUpdateMockException(
+        message = "Response '$responseId' was not found for mock '$mockId'",
+    )
+
+    public data class InvalidResponse(
+        val mockId: String,
+        val responseId: String,
+        val details: List<String>,
+    ) : AutomatonGrabberUpdateMockException(
+        message = "Mock '$mockId' does not match response '$responseId'",
+    )
+
+    public data class MockConcurrentModification(
+        val mockId: String,
+        val responseId: String,
+    ) : AutomatonGrabberUpdateMockException(
+        message = "Mock '$mockId' was changed or deleted while updating it",
+    )
+
+    public data class ResponseConcurrentModification(
+        val mockId: String,
+        val responseId: String,
+    ) : AutomatonGrabberUpdateMockException(
+        message = "Response '$responseId' was changed or deleted while updating mock '$mockId'",
+    )
+
+    public class Storage(cause: Throwable) : AutomatonGrabberUpdateMockException(
+        message = "Unable to update the mock in storage",
+        cause = cause,
+    )
+}

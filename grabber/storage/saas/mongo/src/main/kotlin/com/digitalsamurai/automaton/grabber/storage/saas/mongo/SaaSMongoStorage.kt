@@ -4,6 +4,7 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMo
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.mocks.validateAgainst
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
@@ -285,6 +286,117 @@ internal class SaaSMongoStorage(
                         collection.insertOne(session, document)
                     } catch (exception: MongoWriteException) {
                         throw AutomatonGrabberAddMockException.DuplicateId(mock.id, exception)
+                    }
+                    session.commitTransaction()
+                } catch (exception: Throwable) {
+                    session.abortTransaction()
+                    throw exception
+                }
+            }
+            mock
+        }
+    }
+
+    /**
+     * Validates and atomically updates a mock pinned to the current mock and response versions.
+     *
+     * @param mock existing mock identifiers and new mutable content.
+     * @param meta MongoDB storage metadata.
+     * @return updated mock or a typed validation, concurrency or storage error.
+     */
+    override suspend fun updateMock(
+        mock: AutomatonGrabberMock,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberUpdateMockException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberUpdateMockException
+                    ?: AutomatonGrabberUpdateMockException.Storage(exception)
+            },
+        ) {
+            val responseId = try {
+                ObjectId(mock.responseId)
+            } catch (_: IllegalArgumentException) {
+                throw AutomatonGrabberUpdateMockException.ResponseNotFound(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                    details = listOf("Response identifier is invalid"),
+                )
+            }
+            val mockDocument = collection.find(
+                Filters.and(
+                    Filters.eq("metadata.teamId", meta.teamId),
+                    Filters.eq("nodeType", MOCK_NODE),
+                    Filters.eq("mockId", mock.id),
+                    Filters.eq("responseId", responseId),
+                ),
+            ).toList().firstOrNull() as? SaaSMongoMockDto
+                ?: throw AutomatonGrabberUpdateMockException.MockNotFound(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                )
+            val responseDocument = collection.find(
+                Filters.and(
+                    Filters.eq("_id", responseId),
+                    Filters.eq("metadata.teamId", meta.teamId),
+                    Filters.eq("nodeType", RESPONSE_NODE),
+                ),
+            ).toList().firstOrNull() as? SaaSMongoHttpResponseDto
+                ?: throw AutomatonGrabberUpdateMockException.ResponseNotFound(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                    details = listOf("Response is not present in the current API"),
+                )
+            val responseData = ResponseData(
+                description = responseDocument.description,
+                headers = responseDocument.headers.map { it.toDomain() },
+                body = responseDocument.body?.toDomain(),
+            )
+            val validationErrors = mock.validateAgainst(responseData)
+            if (validationErrors.isNotEmpty()) {
+                throw AutomatonGrabberUpdateMockException.InvalidResponse(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                    details = validationErrors,
+                )
+            }
+            val timestamp = Instant.now()
+            val updatedDocument = mockDocument.copy(
+                name = mock.name,
+                description = mock.description,
+                headers = mock.responseData.headers,
+                body = mock.responseData.body?.toDto(),
+            )
+            client.startSession().use { session ->
+                session.startTransaction()
+                try {
+                    val responseUpdateResult = collection.replaceOne(
+                        session,
+                        Filters.and(
+                            Filters.eq("_id", responseDocument.id),
+                            Filters.eq("metadata.version", responseDocument.metadata.version),
+                        ),
+                        responseDocument.withUpdatedMetadata(meta, timestamp),
+                    )
+                    if (responseUpdateResult.matchedCount == 0L) {
+                        throw AutomatonGrabberUpdateMockException.ResponseConcurrentModification(
+                            mockId = mock.id,
+                            responseId = mock.responseId,
+                        )
+                    }
+                    val mockUpdateResult = collection.replaceOne(
+                        session,
+                        Filters.and(
+                            Filters.eq("_id", mockDocument.id),
+                            Filters.eq("metadata.version", mockDocument.metadata.version),
+                        ),
+                        updatedDocument.withUpdatedMetadata(meta, timestamp),
+                    )
+                    if (mockUpdateResult.matchedCount == 0L) {
+                        throw AutomatonGrabberUpdateMockException.MockConcurrentModification(
+                            mockId = mock.id,
+                            responseId = mock.responseId,
+                        )
                     }
                     session.commitTransaction()
                 } catch (exception: Throwable) {
