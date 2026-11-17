@@ -157,7 +157,7 @@ internal interface SaaSMongoStorageExt {
     /**
      * Replaces a document only when its snapshot version still matches.
      *
-     * @param session session owning the transaction.
+     * @param session optional session owning the transaction.
      * @param id document identifier.
      * @param expectedVersion version read in the operation snapshot.
      * @param document replacement DTO.
@@ -165,20 +165,21 @@ internal interface SaaSMongoStorageExt {
      * @return Unit after a successful replacement.
      */
     suspend fun MongoCollection<SaaSMongoNodeDto>.replaceByVersion(
-        session: ClientSession,
+        session: ClientSession? = null,
         id: ObjectId,
         expectedVersion: Long,
         document: SaaSMongoNodeDto,
         onConflict: () -> Unit,
     ) {
-        val result = replaceOne(
-            session,
-            Filters.and(
-                Filters.eq("_id", id),
-                Filters.eq("metadata.version", expectedVersion),
-            ),
-            document,
+        val filter = Filters.and(
+            Filters.eq("_id", id),
+            Filters.eq("metadata.version", expectedVersion),
         )
+        val result = if (session == null) {
+            replaceOne(filter, document)
+        } else {
+            replaceOne(session, filter, document)
+        }
         if (result.matchedCount == 0L) {
             onConflict()
         }

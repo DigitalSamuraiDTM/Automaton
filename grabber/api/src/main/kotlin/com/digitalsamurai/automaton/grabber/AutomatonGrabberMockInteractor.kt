@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.grabber
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
@@ -56,5 +57,26 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
         return storage.updateMock(mock = mock, meta = meta)
+    }
+
+    /**
+     * Deactivates an existing mock by applying the domain deactivation policy.
+     * The stored content is used as the policy input; the supplied model identifies the mock and its parent response.
+     *
+     * @param mock existing mock and parent response identifiers.
+     * @param meta metadata required by the storage.
+     * @return deactivated mock or a typed lookup, concurrency or storage error.
+     */
+    @Throws(
+        AutomatonGrabberException.ResponseNotFound::class,
+        AutomatonGrabberException.MockNotFound::class,
+        AutomatonGrabberException.MockConcurrentModification::class,
+        AutomatonGrabberDeactivateMockException.Storage::class,
+    )
+    public suspend fun deactivateMock(
+        mock: AutomatonGrabberMock,
+        meta: M,
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
+        return storage.deactivateMock(mock = mock, meta = meta)
     }
 }

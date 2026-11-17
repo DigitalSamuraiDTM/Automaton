@@ -102,3 +102,14 @@ public sealed class AutomatonGrabberUpdateMockException(
         cause = cause,
     )
 }
+
+public sealed class AutomatonGrabberDeactivateMockException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public class Storage(cause: Throwable) : AutomatonGrabberDeactivateMockException(
+        message = "Unable to deactivate the mock in storage",
+        cause = cause,
+    )
+}

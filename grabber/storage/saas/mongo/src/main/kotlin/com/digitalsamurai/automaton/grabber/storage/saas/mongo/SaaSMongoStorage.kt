@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
@@ -8,6 +9,7 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncE
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyAddStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyDeactivateStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyUpdateStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
@@ -309,6 +311,47 @@ internal class SaaSMongoStorage(
                 }
             }
             updatedMock
+        }
+    }
+
+    /**
+     * Applies the deactivation policy to the stored mock and persists it with a version check.
+     *
+     * @param mock existing mock and parent response identifiers.
+     * @param meta MongoDB storage metadata.
+     * @return deactivated mock or a typed lookup, concurrency or storage error.
+     */
+    override suspend fun deactivateMock(
+        mock: AutomatonGrabberMock,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberException
+                    ?: AutomatonGrabberDeactivateMockException.Storage(exception)
+            },
+        ) {
+            val responseId = objectId(mock)
+            val mockDocument = collection.mock(teamId = meta.teamId, mockId = mock.id, responseId = responseId)
+            val deactivatedMock = mockDocument.toDomain().applyDeactivateStatusPolicy()
+            val deactivatedDocument = mockDocument.copy(
+                name = deactivatedMock.name,
+                description = deactivatedMock.description,
+                headers = deactivatedMock.responseData.headers,
+                body = deactivatedMock.responseData.body?.toDto(),
+                status = deactivatedMock.status.toDto(),
+            )
+            collection.replaceByVersion(
+                id = mockDocument.id,
+                expectedVersion = mockDocument.metadata.version,
+                document = deactivatedDocument.withUpdatedMetadata(meta, Instant.now()),
+            ) {
+                throw AutomatonGrabberException.MockConcurrentModification(
+                    mockId = mock.id,
+                    responseId = mock.responseId,
+                )
+            }
+            deactivatedMock
         }
     }
 
