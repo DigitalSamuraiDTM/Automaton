@@ -17,6 +17,10 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGr
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
+import com.digitalsamurai.automaton.grabber.representation.request.AddMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
+import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
+import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
 import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.ext.SaaSMongoStorageExt
@@ -32,9 +36,12 @@ import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoT
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.toDomain
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.toDto
 import com.mongodb.MongoWriteException
+import com.mongodb.client.model.FindOneAndUpdateOptions
 import com.mongodb.client.model.Filters
 import com.mongodb.client.model.IndexOptions
 import com.mongodb.client.model.Indexes
+import com.mongodb.client.model.ReturnDocument
+import com.mongodb.client.model.Updates
 import com.mongodb.kotlin.client.coroutine.ClientSession
 import com.mongodb.kotlin.client.coroutine.MongoClient
 import com.mongodb.kotlin.client.coroutine.MongoCollection
@@ -168,12 +175,12 @@ internal class SaaSMongoStorage(
     /**
      * Synchronizes the desired API using domain comparison, CAS updates and one atomic transaction.
      *
-     * @param request desired API specification.
+     * @param request command containing the desired API specification.
      * @param meta MongoDB storage metadata.
      * @return applied domain diff or a typed synchronization error.
      */
     override suspend fun syncApi(
-        request: AutomatonGrabberParsedApi,
+        request: SyncApi,
         meta: SaaSMongoStorageMeta,
     ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException> {
         return runCatching(
@@ -184,8 +191,8 @@ internal class SaaSMongoStorage(
         ) {
             val currentDocuments = collection.documents(meta.teamId)
             val managedDocuments = currentDocuments.filter { it !is SaaSMongoMockDto && isManaged(it, meta) }
-            val diff = toParsedApi(managedDocuments).compare(request)
-            val operations = createWriteOperations(diff, request, managedDocuments, meta)
+            val diff = toParsedApi(managedDocuments).compare(request.parsedApi)
+            val operations = createWriteOperations(diff, request.parsedApi, managedDocuments, meta)
             if (operations.isNotEmpty()) {
                 client.withTransaction { session ->
                     applySyncOperations(session, operations, meta)
@@ -198,12 +205,12 @@ internal class SaaSMongoStorage(
     /**
      * Validates and atomically adds a mock linked to the current response version.
      *
-     * @param mock mock with concrete response values.
+     * @param request data required to create the mock.
      * @param meta MongoDB storage metadata.
      * @return added mock or a typed validation, uniqueness, concurrency or storage error.
      */
     override suspend fun addMock(
-        mock: AutomatonGrabberMock,
+        request: AddMock,
         meta: SaaSMongoStorageMeta,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
         return runCatching(
@@ -211,7 +218,15 @@ internal class SaaSMongoStorage(
                 exception as? AutomatonGrabberException ?: AutomatonGrabberAddMockException.Storage(exception)
             },
         ) {
-            val responseId = objectId(mock)
+            val mock = AutomatonGrabberMock(
+                id = request.id,
+                name = request.name,
+                description = request.description,
+                responseData = request.responseData,
+                responseId = request.responseId,
+                version = INITIAL_VERSION,
+            )
+            val responseId = objectId(responseId = mock.responseId, mockId = mock.id)
             val responseDocument = collection.response(
                 responseId = responseId,
                 teamId = meta.teamId,
@@ -255,12 +270,12 @@ internal class SaaSMongoStorage(
     /**
      * Validates and atomically updates a mock pinned to the current mock and response versions.
      *
-     * @param mock existing mock identifiers and new mutable content.
+     * @param request mock identifiers, expected version and new mutable content.
      * @param meta MongoDB storage metadata.
      * @return updated mock or a typed validation, concurrency or storage error.
      */
     override suspend fun updateMock(
-        mock: AutomatonGrabberMock,
+        request: UpdateMock,
         meta: SaaSMongoStorageMeta,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
         return runCatching(
@@ -269,12 +284,24 @@ internal class SaaSMongoStorage(
                     ?: AutomatonGrabberUpdateMockException.Storage(exception)
             },
         ) {
-            val responseId = objectId(mock)
-            val mockDocument = collection.mock(teamId = meta.teamId, mockId = mock.id, responseId = responseId)
+            val responseId = objectId(responseId = request.responseId, mockId = request.mockId)
+            val mockDocument = collection.mock(
+                teamId = meta.teamId,
+                mockId = request.mockId,
+                responseId = responseId,
+            )
             val responseDocument = collection.response(
                 responseId = responseId,
                 teamId = meta.teamId,
-                mockId = mock.id,
+                mockId = request.mockId,
+            )
+            val mock = AutomatonGrabberMock(
+                id = request.mockId,
+                name = request.name,
+                description = request.description,
+                responseData = request.responseData,
+                responseId = request.responseId,
+                version = request.version,
             )
             mock.ensureValidResponse(responseDocument.toResponseData())
             val updatedMock = mock.applyUpdateStatusPolicy(current = mockDocument.toDomain())
@@ -294,35 +321,35 @@ internal class SaaSMongoStorage(
                     document = responseDocument.withUpdatedMetadata(meta, timestamp),
                 ) {
                     throw AutomatonGrabberException.ResponseConcurrentModification(
-                        mockId = mock.id,
-                        responseId = mock.responseId,
+                        mockId = request.mockId,
+                        responseId = request.responseId,
                     )
                 }
                 collection.replaceByVersion(
                     session = session,
                     id = mockDocument.id,
-                    expectedVersion = mockDocument.metadata.version,
+                    expectedVersion = request.version,
                     document = updatedDocument.withUpdatedMetadata(meta, timestamp),
                 ) {
                     throw AutomatonGrabberException.MockConcurrentModification(
-                        mockId = mock.id,
-                        responseId = mock.responseId,
+                        mockId = request.mockId,
+                        responseId = request.responseId,
                     )
                 }
             }
-            updatedMock
+            updatedMock.copy(version = request.version + 1)
         }
     }
 
     /**
-     * Applies the deactivation policy to the stored mock and persists it with a version check.
+     * Applies the deactivation policy through one atomic update pinned to the caller's version.
      *
-     * @param mock existing mock and parent response identifiers.
+     * @param request mock identifiers and the version expected by the caller.
      * @param meta MongoDB storage metadata.
      * @return deactivated mock or a typed lookup, concurrency or storage error.
      */
     override suspend fun deactivateMock(
-        mock: AutomatonGrabberMock,
+        request: DeactivateMock,
         meta: SaaSMongoStorageMeta,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
         return runCatching(
@@ -331,27 +358,33 @@ internal class SaaSMongoStorage(
                     ?: AutomatonGrabberDeactivateMockException.Storage(exception)
             },
         ) {
-            val responseId = objectId(mock)
-            val mockDocument = collection.mock(teamId = meta.teamId, mockId = mock.id, responseId = responseId)
-            val deactivatedMock = mockDocument.toDomain().applyDeactivateStatusPolicy()
-            val deactivatedDocument = mockDocument.copy(
-                name = deactivatedMock.name,
-                description = deactivatedMock.description,
-                headers = deactivatedMock.responseData.headers,
-                body = deactivatedMock.responseData.body?.toDto(),
-                status = deactivatedMock.status.toDto(),
-            )
-            collection.replaceByVersion(
-                id = mockDocument.id,
-                expectedVersion = mockDocument.metadata.version,
-                document = deactivatedDocument.withUpdatedMetadata(meta, Instant.now()),
-            ) {
+            val responseId = objectId(responseId = request.responseId, mockId = request.mockId)
+            val deactivation = request.applyDeactivateStatusPolicy()
+            val deactivatedDocument = collection.findOneAndUpdate(
+                Filters.and(
+                    Filters.eq("metadata.teamId", meta.teamId),
+                    Filters.eq("nodeType", MOCK_NODE),
+                    Filters.eq("mockId", request.mockId),
+                    Filters.eq("responseId", responseId),
+                    Filters.eq("metadata.version", request.version),
+                ),
+                Updates.combine(
+                    Updates.set("status.lifecycle", deactivation.lifecycle.toDto().name),
+                    Updates.set("metadata.updatedBy", meta.actor.toDto()),
+                    Updates.set("metadata.updatedAt", Instant.now()),
+                    Updates.set("metadata.sourceRevision", meta.sourceRevision),
+                    Updates.inc("metadata.version", 1),
+                ),
+                FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER),
+            ) as? SaaSMongoMockDto
+            if (deactivatedDocument == null) {
+                collection.mock(teamId = meta.teamId, mockId = request.mockId, responseId = responseId)
                 throw AutomatonGrabberException.MockConcurrentModification(
-                    mockId = mock.id,
-                    responseId = mock.responseId,
+                    mockId = request.mockId,
+                    responseId = request.responseId,
                 )
             }
-            deactivatedMock
+            deactivatedDocument.toDomain()
         }
     }
 

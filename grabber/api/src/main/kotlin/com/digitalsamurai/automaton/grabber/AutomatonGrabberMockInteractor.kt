@@ -6,6 +6,9 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberExcep
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
+import com.digitalsamurai.automaton.grabber.representation.request.AddMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
+import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
 
@@ -16,7 +19,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
     /**
      * Adds a mock linked to a concrete API response.
      *
-     * @param mock mock with a custom or generated identifier.
+     * @param request data required to create the mock.
      * @param meta metadata required by the storage.
      * @return added mock or a typed addition error.
      */
@@ -28,19 +31,16 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
         AutomatonGrabberAddMockException.Storage::class,
     )
     public suspend fun addMock(
-        mock: AutomatonGrabberMock,
+        request: AddMock,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
-        return storage.addMock(mock = mock, meta = meta)
+        return storage.addMock(request = request, meta = meta)
     }
 
-    // TODO Разделить модели добавления и обновления, чтобы идентификаторы не имели контекстно зависимый смысл.
     /**
      * Updates an existing mock without changing its identifier or parent response.
-     * For this operation, [AutomatonGrabberMock.id] identifies the mock and
-     * [AutomatonGrabberMock.responseId] identifies its existing parent response.
      *
-     * @param mock existing mock identifiers and the new name, description and response data.
+     * @param request mock identifiers, expected version and new mutable content.
      * @param meta metadata required by the storage.
      * @return updated mock or a typed validation, concurrency or storage error.
      */
@@ -53,17 +53,16 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
         AutomatonGrabberUpdateMockException.Storage::class,
     )
     public suspend fun updateMock(
-        mock: AutomatonGrabberMock,
+        request: UpdateMock,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
-        return storage.updateMock(mock = mock, meta = meta)
+        return storage.updateMock(request = request, meta = meta)
     }
 
     /**
      * Deactivates an existing mock by applying the domain deactivation policy.
-     * The stored content is used as the policy input; the supplied model identifies the mock and its parent response.
      *
-     * @param mock existing mock and parent response identifiers.
+     * @param request mock identifiers and the version expected by the caller.
      * @param meta metadata required by the storage.
      * @return deactivated mock or a typed lookup, concurrency or storage error.
      */
@@ -74,9 +73,10 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
         AutomatonGrabberDeactivateMockException.Storage::class,
     )
     public suspend fun deactivateMock(
-        mock: AutomatonGrabberMock,
+        request: DeactivateMock,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
-        return storage.deactivateMock(mock = mock, meta = meta)
+        // TODO после деактивации надо оповестить все используемые тесты
+        return storage.deactivateMock(request = request, meta = meta)
     }
 }

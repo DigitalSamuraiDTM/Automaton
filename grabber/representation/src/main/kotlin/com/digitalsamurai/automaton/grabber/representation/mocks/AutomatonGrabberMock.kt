@@ -3,8 +3,9 @@ package com.digitalsamurai.automaton.grabber.representation.mocks
 import java.util.UUID
 
 /**
- * @param id при добавлении задаёт идентификатор нового мока, при обновлении — идентификатор существующего мока.
- * @param responseId при добавлении задаёт родительский ответ, при обновлении — текущий родительский ответ мока.
+ * @param id идентификатор мока.
+ * @param responseId идентификатор родительского ответа.
+ * @param version сохранённая версия мока для контроля конкурентных изменений.
  * @param status жизненный статус и статус валидации, вычисляемые доменными политиками операций.
  */
 public data class AutomatonGrabberMock(
@@ -13,6 +14,7 @@ public data class AutomatonGrabberMock(
     val description: String?,
     val responseData: MockResponseData,
     val responseId: String,
+    val version: Long,
     val status: AutomatonGrabberMockStatus = AutomatonGrabberMockStatus(),
 )
 

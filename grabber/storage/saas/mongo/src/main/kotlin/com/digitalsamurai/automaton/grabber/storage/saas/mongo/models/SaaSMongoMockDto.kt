@@ -40,6 +40,7 @@ internal fun SaaSMongoMockDto.toDomain(): AutomatonGrabberMock {
             body = body?.toDomain(),
         ),
         responseId = responseId.toHexString(),
+        version = metadata.version,
         status = status.toDomain(),
     )
 }

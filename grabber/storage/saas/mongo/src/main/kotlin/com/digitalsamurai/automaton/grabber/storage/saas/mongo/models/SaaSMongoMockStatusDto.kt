@@ -51,10 +51,7 @@ internal fun SaaSMongoMockStatusDto.toDomain(): AutomatonGrabberMockStatus {
  */
 internal fun AutomatonGrabberMockStatus.toDto(): SaaSMongoMockStatusDto {
     return SaaSMongoMockStatusDto(
-        lifecycle = when (lifecycle) {
-            AutomatonGrabberMockLifecycleStatus.ACTIVE -> SaaSMongoMockLifecycleStatusDto.ACTIVE
-            AutomatonGrabberMockLifecycleStatus.INACTIVE -> SaaSMongoMockLifecycleStatusDto.INACTIVE
-        },
+        lifecycle = lifecycle.toDto(),
         validation = when (validation) {
             AutomatonGrabberMockValidationStatus.VALID -> SaaSMongoMockValidationStatusDto.VALID
             AutomatonGrabberMockValidationStatus.REQUIRES_VALIDATION ->
@@ -62,4 +59,16 @@ internal fun AutomatonGrabberMockStatus.toDto(): SaaSMongoMockStatusDto {
             AutomatonGrabberMockValidationStatus.INVALID -> SaaSMongoMockValidationStatusDto.INVALID
         },
     )
+}
+
+/**
+ * Converts a domain lifecycle status into its storage representation.
+ *
+ * @return serializable lifecycle status DTO.
+ */
+internal fun AutomatonGrabberMockLifecycleStatus.toDto(): SaaSMongoMockLifecycleStatusDto {
+    return when (this) {
+        AutomatonGrabberMockLifecycleStatus.ACTIVE -> SaaSMongoMockLifecycleStatusDto.ACTIVE
+        AutomatonGrabberMockLifecycleStatus.INACTIVE -> SaaSMongoMockLifecycleStatusDto.INACTIVE
+    }
 }

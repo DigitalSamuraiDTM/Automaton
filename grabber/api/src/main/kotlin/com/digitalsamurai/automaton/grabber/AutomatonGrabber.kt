@@ -3,6 +3,7 @@ package com.digitalsamurai.automaton.grabber
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
+import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
@@ -24,7 +25,7 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
         AutomatonGrabberSyncException.Storage::class,
     )
     public suspend fun sync(
-        request: AutomatonGrabberParsedApi,
+        request: SyncApi,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException> {
         return storage.syncApi(request = request, meta = meta)

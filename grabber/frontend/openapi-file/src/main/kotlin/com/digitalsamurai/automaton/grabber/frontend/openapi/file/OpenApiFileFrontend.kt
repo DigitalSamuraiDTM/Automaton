@@ -3,6 +3,7 @@ package com.digitalsamurai.automaton.grabber.frontend.openapi.file
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
+import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
 import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
@@ -33,7 +34,10 @@ public class OpenApiFileFrontend<M : AutomatonGrabberStorageMeta>(
             parsedApiMapper.getParsedApi(parse(input.file))
         }
         return when (requestResult) {
-            is AutomatonGrabberResult.Success -> grabber.sync(request = requestResult.value, meta = meta)
+            is AutomatonGrabberResult.Success -> grabber.sync(
+                request = SyncApi(parsedApi = requestResult.value),
+                meta = meta,
+            )
             is AutomatonGrabberResult.Failure -> AutomatonGrabberResult.Failure(requestResult.error)
         }
     }

@@ -10,6 +10,10 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdat
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
+import com.digitalsamurai.automaton.grabber.representation.request.AddMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
+import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
+import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
 
 public interface AutomatonGrabberStorageMeta
 
@@ -29,7 +33,7 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
     /**
      * Synchronizes stored server trees with the parsed API.
      *
-     * @param request desired API specification.
+     * @param request command containing the desired API specification.
      * @param meta metadata required by the storage.
      * @return applied changes or a typed synchronization error.
      */
@@ -38,14 +42,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
         AutomatonGrabberSyncException.Storage::class,
     )
     public suspend fun syncApi(
-        request: AutomatonGrabberParsedApi,
+        request: SyncApi,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException>
 
     /**
      * Adds a mock after validating its response and project-wide identifier.
      *
-     * @param mock mock to persist.
+     * @param request data required to create the mock.
      * @param meta metadata required by the storage.
      * @return added mock or a typed addition error.
      */
@@ -57,14 +61,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
         AutomatonGrabberAddMockException.Storage::class,
     )
     public suspend fun addMock(
-        mock: AutomatonGrabberMock,
+        request: AddMock,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
 
     /**
      * Updates an existing mock after validating it against its current parent response.
      *
-     * @param mock existing mock identifiers and new mutable content.
+     * @param request mock identifiers, expected version and new mutable content.
      * @param meta metadata required by the storage.
      * @return updated mock or a typed validation, concurrency or storage error.
      */
@@ -77,14 +81,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
         AutomatonGrabberUpdateMockException.Storage::class,
     )
     public suspend fun updateMock(
-        mock: AutomatonGrabberMock,
+        request: UpdateMock,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
 
     /**
      * Deactivates an existing mock by applying the domain deactivation policy.
      *
-     * @param mock existing mock and parent response identifiers.
+     * @param request mock identifiers and the version expected by the caller.
      * @param meta metadata required by the storage.
      * @return deactivated mock or a typed lookup, concurrency or storage error.
      */
@@ -95,7 +99,7 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
         AutomatonGrabberDeactivateMockException.Storage::class,
     )
     public suspend fun deactivateMock(
-        mock: AutomatonGrabberMock,
+        request: DeactivateMock,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
 }

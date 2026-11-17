@@ -22,19 +22,20 @@ import org.bson.types.ObjectId
 internal interface SaaSMongoStorageExt {
 
     /**
-     * Parses the response ObjectId of a mock.
+     * Parses the public response identifier of a mock operation.
      *
-     * @param mock mock containing the public response identifier.
+     * @param responseId source hexadecimal response identifier.
+     * @param mockId identifier of the mock requesting the response.
      * @return parsed ObjectId.
      * @throws AutomatonGrabberException.ResponseNotFound when the identifier is invalid.
      */
-    fun objectId(mock: AutomatonGrabberMock): ObjectId {
+    fun objectId(responseId: String, mockId: String): ObjectId {
         return try {
-            ObjectId(mock.responseId)
-        } catch (exception: IllegalArgumentException) {
+            ObjectId(responseId)
+        } catch (_: IllegalArgumentException) {
             throw AutomatonGrabberException.ResponseNotFound(
-                mockId = mock.id,
-                responseId = mock.responseId,
+                mockId = mockId,
+                responseId = responseId,
                 details = listOf("Response identifier is invalid"),
             )
         }
@@ -157,7 +158,7 @@ internal interface SaaSMongoStorageExt {
     /**
      * Replaces a document only when its snapshot version still matches.
      *
-     * @param session optional session owning the transaction.
+     * @param session session owning the transaction.
      * @param id document identifier.
      * @param expectedVersion version read in the operation snapshot.
      * @param document replacement DTO.
@@ -165,21 +166,20 @@ internal interface SaaSMongoStorageExt {
      * @return Unit after a successful replacement.
      */
     suspend fun MongoCollection<SaaSMongoNodeDto>.replaceByVersion(
-        session: ClientSession? = null,
+        session: ClientSession,
         id: ObjectId,
         expectedVersion: Long,
         document: SaaSMongoNodeDto,
         onConflict: () -> Unit,
     ) {
-        val filter = Filters.and(
-            Filters.eq("_id", id),
-            Filters.eq("metadata.version", expectedVersion),
+        val result = replaceOne(
+            session,
+            Filters.and(
+                Filters.eq("_id", id),
+                Filters.eq("metadata.version", expectedVersion),
+            ),
+            document,
         )
-        val result = if (session == null) {
-            replaceOne(filter, document)
-        } else {
-            replaceOne(session, filter, document)
-        }
         if (result.matchedCount == 0L) {
             onConflict()
         }
