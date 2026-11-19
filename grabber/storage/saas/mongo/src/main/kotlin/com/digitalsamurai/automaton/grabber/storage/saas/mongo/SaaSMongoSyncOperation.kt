@@ -2,6 +2,7 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoMockDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeDto
 import org.bson.types.ObjectId
 
@@ -29,6 +30,15 @@ internal sealed interface SaaSMongoSyncOperation {
         val id: ObjectId = document.id
         override val expectedVersion: Long = document.metadata.version
         override val changeType = AutomatonGrabberNodeChange.Type.UPDATED
+    }
+
+    data class UpdateMocks(
+        override val node: AutomatonGrabberNodeKey.HttpRequest,
+        val documents: List<SaaSMongoMockDto>,
+    ) : SaaSMongoSyncOperation {
+        override val changeType = AutomatonGrabberNodeChange.Type.UPDATED
+        override val changedFields = setOf("validation")
+        override val expectedVersion = null
     }
 
     data class Delete(

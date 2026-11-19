@@ -30,6 +30,7 @@ public sealed interface ParsedApiRequest {
         val description: String?,
         val requestData: RequestData,
         val responseData: Map<Int, ResponseData>,
+        val status: HttpRequestLifecycleStatus = HttpRequestLifecycleStatus.ACTIVE,
     ) : ParsedApiRequest
 }
 

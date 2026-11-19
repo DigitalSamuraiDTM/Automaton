@@ -10,17 +10,22 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdat
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyAddStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyDeactivateStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyRequestChangeStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyUpdateStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
+import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.HttpRequestRemovalAction
+import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.applyAddStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.resolveRemovalStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.ext.SaaSMongoStorageExt
@@ -158,6 +163,7 @@ internal class SaaSMongoStorage(
                             description = requestDocument.description,
                             requestData = requestDocument.requestData.toDomain(),
                             responseData = responseData,
+                            status = requestDocument.status.toDomain(),
                         )
                     }
                 AutomatonGrabberParsedApi.Server(
@@ -192,7 +198,13 @@ internal class SaaSMongoStorage(
             val currentDocuments = collection.documents(meta.teamId)
             val managedDocuments = currentDocuments.filter { it !is SaaSMongoMockDto && isManaged(it, meta) }
             val diff = toParsedApi(managedDocuments).compare(request.parsedApi)
-            val operations = createWriteOperations(diff, request.parsedApi, managedDocuments, meta)
+            val operations = createWriteOperations(
+                diff = diff,
+                desiredApi = request.parsedApi,
+                currentDocuments = managedDocuments,
+                allDocuments = currentDocuments,
+                meta = meta,
+            )
             if (operations.isNotEmpty()) {
                 client.withTransaction { session ->
                     applySyncOperations(session, operations, meta)
@@ -418,6 +430,21 @@ internal class SaaSMongoStorage(
                             reason = "Node was changed or deleted concurrently",
                         )
                     }
+                    is SaaSMongoSyncOperation.UpdateMocks -> operation.documents.forEach { document ->
+
+                        collection.replaceByVersion(
+                            session = session,
+                            id = document.id,
+                            expectedVersion = document.metadata.version,
+                            document = document.withUpdatedMetadata(meta, timestamp),
+                        ) {
+                            throw AutomatonGrabberSyncException.Conflict(
+                                node = operation.node,
+                                expectedVersion = document.metadata.version,
+                                reason = "Mock was changed or deleted concurrently",
+                            )
+                        }
+                    }
                     is SaaSMongoSyncOperation.Delete -> collection.deleteByVersion(
                         session = session,
                         id = operation.id,
@@ -471,6 +498,7 @@ internal class SaaSMongoStorage(
      * @param diff changes between the current and desired domain trees.
      * @param desiredApi desired API state used as the source of inserted and updated content.
      * @param currentDocuments current managed storage snapshot.
+     * @param allDocuments complete team snapshot, including dependent mocks.
      * @param meta operation execution metadata.
      * @return insert, CAS replacement and CAS delete operations.
      */
@@ -478,9 +506,26 @@ internal class SaaSMongoStorage(
         diff: AutomatonGrabberParsedApiDiff,
         desiredApi: AutomatonGrabberParsedApi,
         currentDocuments: List<SaaSMongoNodeDto>,
+        allDocuments: List<SaaSMongoNodeDto>,
         meta: SaaSMongoStorageMeta,
     ): List<SaaSMongoSyncOperation> {
         val currentByKey = currentDocuments.associateBy { createNodeKey(it, currentDocuments) }
+        val responsesByRequestId = allDocuments.filterIsInstance<SaaSMongoHttpResponseDto>().groupBy { it.requestId }
+        val mocksByResponseId = allDocuments.filterIsInstance<SaaSMongoMockDto>().groupBy { it.responseId }
+        val mocksByRequestId = responsesByRequestId.mapValues { (_, responses) ->
+            responses.flatMap { response -> mocksByResponseId[response.id].orEmpty() }
+        }
+        val deactivatedRequestKeys = diff.changes.mapNotNull { change ->
+            val node = change.node as? AutomatonGrabberNodeKey.HttpRequest ?: return@mapNotNull null
+            if (change.type != AutomatonGrabberNodeChange.Type.REMOVED) return@mapNotNull null
+            val request = currentByKey[node] as? SaaSMongoHttpRequestDto ?: return@mapNotNull null
+            val action = request.status.toDomain().resolveRemovalStatusPolicy(
+                hasMocks = mocksByRequestId[request.id].orEmpty().isNotEmpty(),
+            )
+            if (action == HttpRequestRemovalAction.DEACTIVATE) node else null
+        }.toSet()
+        val deactivatedServerUrls = deactivatedRequestKeys.map { it.serverUrl }.toSet()
+        val mockGuardRequestIds = mutableSetOf<ObjectId>()
         val metadata = createNodeMetadata(meta)
         val operations = mutableListOf<SaaSMongoSyncOperation>()
         diff.changes.forEach { change ->
@@ -515,7 +560,9 @@ internal class SaaSMongoStorage(
                                 changedFields = change.changedFields,
                             )
                         }
-                        AutomatonGrabberNodeChange.Type.REMOVED -> operations += current!!.toDelete(node)
+                        AutomatonGrabberNodeChange.Type.REMOVED -> if (node.url !in deactivatedServerUrls) {
+                            operations += current!!.toDelete(node)
+                        }
                     }
                 }
                 is AutomatonGrabberNodeKey.HttpRequest -> {
@@ -538,18 +585,51 @@ internal class SaaSMongoStorage(
                             }
                         }
                         AutomatonGrabberNodeChange.Type.UPDATED -> {
+                            val requestDocument = current as SaaSMongoHttpRequestDto
                             val request = desiredApi.findRequest(node)
                             operations += SaaSMongoSyncOperation.Update(
                                 node = node,
-                                document = (current as SaaSMongoHttpRequestDto).copy(
+                                document = requestDocument.copy(
                                     pathParameters = request.pathParameters.toDto(),
                                     description = request.description,
                                     requestData = request.requestData.toDto(),
                                 ),
                                 changedFields = change.changedFields,
                             )
+                            addMockValidationOperation(operations, node, requestDocument, mocksByRequestId)
+                            mockGuardRequestIds += requestDocument.id
                         }
-                        AutomatonGrabberNodeChange.Type.REMOVED -> operations += current!!.toDelete(node)
+                        AutomatonGrabberNodeChange.Type.REMOVED -> {
+                            val requestDocument = current as SaaSMongoHttpRequestDto
+                            val action = requestDocument.status.toDomain().resolveRemovalStatusPolicy(
+                                hasMocks = mocksByRequestId[requestDocument.id].orEmpty().isNotEmpty(),
+                            )
+                            when (action) {
+                                HttpRequestRemovalAction.DELETE -> operations += requestDocument.toDelete(node)
+                                HttpRequestRemovalAction.DEACTIVATE -> {
+                                    val requestChanged = requestDocument.status.toDomain() !=
+                                        HttpRequestLifecycleStatus.INACTIVE
+                                    if (requestChanged) {
+                                        operations += SaaSMongoSyncOperation.Update(
+                                            node = node,
+                                            document = requestDocument.copy(
+                                                status = HttpRequestLifecycleStatus.INACTIVE.toDto(),
+                                            ),
+                                            changedFields = setOf("status"),
+                                        )
+                                    }
+                                    val mocksChanged = addMockValidationOperation(
+                                        operations,
+                                        node,
+                                        requestDocument,
+                                        mocksByRequestId,
+                                    )
+                                    if (requestChanged || mocksChanged) {
+                                        mockGuardRequestIds += requestDocument.id
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 is AutomatonGrabberNodeKey.Response -> {
@@ -580,7 +660,9 @@ internal class SaaSMongoStorage(
                                 changedFields = change.changedFields,
                             )
                         }
-                        AutomatonGrabberNodeChange.Type.REMOVED -> operations += current!!.toDelete(node)
+                        AutomatonGrabberNodeChange.Type.REMOVED -> if (requestKey !in deactivatedRequestKeys) {
+                            operations += current!!.toDelete(node)
+                        }
                     }
                 }
             }
@@ -591,6 +673,11 @@ internal class SaaSMongoStorage(
             currentServers = currentDocuments.filterIsInstance<SaaSMongoServerDto>(),
             currentRequests = currentDocuments.filterIsInstance<SaaSMongoHttpRequestDto>(),
         )
+        mockGuardRequestIds.forEach { requestId ->
+            responsesByRequestId[requestId].orEmpty().forEach { response ->
+                addStructuralGuard(operations, currentDocuments, response.id, "mocks")
+            }
+        }
         return operations.sortedBy { operation ->
             when {
                 operation !is SaaSMongoSyncOperation.Delete -> 0
@@ -599,6 +686,34 @@ internal class SaaSMongoStorage(
                 else -> 3
             }
         }
+    }
+
+    /**
+     * Adds CAS updates that mark dependent mocks as requiring validation.
+     *
+     * @param operations mutable synchronization plan.
+     * @param node changed HTTP request business key.
+     * @param request changed HTTP request DTO.
+     * @param mocksByRequestId dependent mocks grouped by request identifier.
+     * @return true when at least one mock status will change.
+     */
+    private fun addMockValidationOperation(
+        operations: MutableList<SaaSMongoSyncOperation>,
+        node: AutomatonGrabberNodeKey.HttpRequest,
+        request: SaaSMongoHttpRequestDto,
+        mocksByRequestId: Map<ObjectId, List<SaaSMongoMockDto>>,
+    ): Boolean {
+        val documents = mocksByRequestId[request.id].orEmpty().mapNotNull { mockDocument ->
+            val updatedStatus = mockDocument.toDomain().applyRequestChangeStatusPolicy().status.toDto()
+            if (updatedStatus == mockDocument.status) {
+                null
+            } else {
+                mockDocument.copy(status = updatedStatus)
+            }
+        }
+        if (documents.isEmpty()) return false
+        operations += SaaSMongoSyncOperation.UpdateMocks(node = node, documents = documents)
+        return true
     }
 
     /**
@@ -659,7 +774,9 @@ internal class SaaSMongoStorage(
                     .filterIsInstance<SaaSMongoHttpRequestDto>()
                     .first { it.id == operation.id }
                     .serverId
-                is SaaSMongoSyncOperation.Update -> null
+                is SaaSMongoSyncOperation.Update,
+                is SaaSMongoSyncOperation.UpdateMocks,
+                -> null
             }
         }.filter { serverIds.contains(it) }
         val changedRequestIds = operations.mapNotNull { operation ->
@@ -675,7 +792,9 @@ internal class SaaSMongoStorage(
                     .filterIsInstance<SaaSMongoHttpResponseDto>()
                     .first { it.id == operation.id }
                     .requestId
-                is SaaSMongoSyncOperation.Update -> null
+                is SaaSMongoSyncOperation.Update,
+                is SaaSMongoSyncOperation.UpdateMocks,
+                -> null
             }
         }.filter { requestIds.contains(it) }
         changedServerIds.distinct().forEach { id ->
@@ -854,18 +973,20 @@ internal class SaaSMongoStorage(
         serverId: ObjectId,
         metadata: SaaSMongoNodeMetadataDto,
     ): List<SaaSMongoNodeDto> {
+        val addedRequest = request.applyAddStatusPolicy()
         val requestId = ObjectId()
         val requestDocument = SaaSMongoHttpRequestDto(
             id = requestId,
             serverId = serverId,
             metadata = metadata,
-            path = request.path,
-            pathParameters = request.pathParameters.toDto(),
-            type = request.type.toDto(),
-            description = request.description,
-            requestData = request.requestData.toDto(),
+            path = addedRequest.path,
+            pathParameters = addedRequest.pathParameters.toDto(),
+            type = addedRequest.type.toDto(),
+            description = addedRequest.description,
+            requestData = addedRequest.requestData.toDto(),
+            status = addedRequest.status.toDto(),
         )
-        val responseDocuments = request.responseData.map { (statusCode, response) ->
+        val responseDocuments = addedRequest.responseData.map { (statusCode, response) ->
             createResponseDto(
                 id = ObjectId(),
                 requestId = requestId,
