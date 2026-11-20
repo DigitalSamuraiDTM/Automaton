@@ -51,6 +51,8 @@ import com.mongodb.kotlin.client.coroutine.ClientSession
 import com.mongodb.kotlin.client.coroutine.MongoClient
 import com.mongodb.kotlin.client.coroutine.MongoCollection
 import kotlinx.coroutines.runBlocking
+import org.bson.BsonDocument
+import org.bson.BsonString
 import org.bson.types.ObjectId
 import java.time.Instant
 
@@ -382,7 +384,7 @@ internal class SaaSMongoStorage(
                 ),
                 Updates.combine(
                     Updates.set("status.lifecycle", deactivation.lifecycle.toDto().name),
-                    Updates.set("metadata.updatedBy", meta.actor.toDto()),
+                    Updates.set("metadata.updatedBy", meta.actor.toDto().toBsonDocument()),
                     Updates.set("metadata.updatedAt", Instant.now()),
                     Updates.set("metadata.sourceRevision", meta.sourceRevision),
                     Updates.inc("metadata.version", 1),
@@ -924,6 +926,19 @@ internal class SaaSMongoStorage(
             is SaaSActorMeta.User -> SaaSActorDto.UserDto(id)
             is SaaSActorMeta.Integration -> SaaSActorDto.IntegrationDto(id)
         }
+    }
+
+    /**
+     * Converts an actor to a BSON value with the discriminator required for polymorphic decoding.
+     *
+     * @return actor BSON document suitable for a partial MongoDB update.
+     */
+    private fun SaaSActorDto.toBsonDocument(): BsonDocument {
+        val serialName = when (this) {
+            is SaaSActorDto.UserDto -> SaaSActorDto.UserDto.serializer().descriptor.serialName
+            is SaaSActorDto.IntegrationDto -> SaaSActorDto.IntegrationDto.serializer().descriptor.serialName
+        }
+        return BsonDocument("id", BsonString(id)).append("_t", BsonString(serialName))
     }
 
     /**

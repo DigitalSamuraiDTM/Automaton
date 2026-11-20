@@ -11,7 +11,7 @@ import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageM
 
 public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal constructor(
     private val storage: AutomatonGrabberStorage<M>,
-) {
+) : AutoCloseable {
 
     /**
      * Synchronizes the parsed API.
@@ -42,6 +42,15 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberParsedApi, AutomatonGrabberGetApiException> {
         return storage.getApi(meta)
+    }
+
+    /**
+     * Closes the storage and its resources.
+     *
+     * @return Unit after the storage is closed.
+     */
+    override fun close() {
+        storage.close()
     }
 
     /** Provides mock-specific operations without mixing them with API synchronization. */

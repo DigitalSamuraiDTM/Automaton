@@ -30,5 +30,4 @@ dependencies {
 
     // Source: https://mvnrepository.com/artifact/org.jetbrains.kotlinx/kotlinx-coroutines-core
     implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.mongodb.driver.kotlin.coroutine)
 }

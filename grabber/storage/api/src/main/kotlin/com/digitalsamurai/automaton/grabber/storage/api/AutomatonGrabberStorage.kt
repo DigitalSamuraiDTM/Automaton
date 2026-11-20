@@ -17,7 +17,7 @@ import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
 
 public interface AutomatonGrabberStorageMeta
 
-public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> {
+public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : AutoCloseable {
 
     /**
      * Reads all server trees available in the storage scope.
