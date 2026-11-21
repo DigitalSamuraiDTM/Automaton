@@ -2,6 +2,7 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
@@ -21,6 +22,7 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRe
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
 import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.HttpRequestRemovalAction
@@ -399,6 +401,44 @@ internal class SaaSMongoStorage(
                 )
             }
             deactivatedDocument.toDomain()
+        }
+    }
+
+    /**
+     * Atomically deletes a mock pinned to its parent response and the caller's version.
+     *
+     * @param request mock identifiers and the version expected by the caller.
+     * @param meta MongoDB storage metadata.
+     * @return deleted mock or a typed lookup, concurrency or storage error.
+     */
+    override suspend fun deleteMock(
+        request: DeleteMock,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberException
+                    ?: AutomatonGrabberDeleteMockException.Storage(exception)
+            },
+        ) {
+            val responseId = objectId(responseId = request.responseId, mockId = request.mockId)
+            val deletedDocument = collection.findOneAndDelete(
+                Filters.and(
+                    Filters.eq("metadata.teamId", meta.teamId),
+                    Filters.eq("nodeType", MOCK_NODE),
+                    Filters.eq("mockId", request.mockId),
+                    Filters.eq("responseId", responseId),
+                    Filters.eq("metadata.version", request.version),
+                ),
+            ) as? SaaSMongoMockDto
+            if (deletedDocument == null) {
+                collection.mock(teamId = meta.teamId, mockId = request.mockId, responseId = responseId)
+                throw AutomatonGrabberException.MockConcurrentModification(
+                    mockId = request.mockId,
+                    responseId = request.responseId,
+                )
+            }
+            deletedDocument.toDomain()
         }
     }
 

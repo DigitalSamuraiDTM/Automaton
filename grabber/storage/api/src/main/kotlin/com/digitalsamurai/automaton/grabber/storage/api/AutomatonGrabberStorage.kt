@@ -2,6 +2,7 @@ package com.digitalsamurai.automaton.grabber.storage.api
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
@@ -12,6 +13,7 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGr
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
 
@@ -100,6 +102,24 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     )
     public suspend fun deactivateMock(
         request: DeactivateMock,
+        meta: M,
+    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
+
+    /**
+     * Deletes an existing mock only when its version still matches the caller's snapshot.
+     *
+     * @param request mock identifiers and the version expected by the caller.
+     * @param meta metadata required by the storage.
+     * @return deleted mock or a typed lookup, concurrency or storage error.
+     */
+    @Throws(
+        AutomatonGrabberException.ResponseNotFound::class,
+        AutomatonGrabberException.MockNotFound::class,
+        AutomatonGrabberException.MockConcurrentModification::class,
+        AutomatonGrabberDeleteMockException.Storage::class,
+    )
+    public suspend fun deleteMock(
+        request: DeleteMock,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
 }

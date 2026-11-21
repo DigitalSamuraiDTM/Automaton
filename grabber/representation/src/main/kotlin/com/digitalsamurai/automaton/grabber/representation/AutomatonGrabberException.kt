@@ -113,3 +113,20 @@ public sealed class AutomatonGrabberDeactivateMockException(
         cause = cause,
     )
 }
+
+public sealed class AutomatonGrabberDeleteMockException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public data class UsedInTests(
+        val mockId: String,
+    ) : AutomatonGrabberDeleteMockException(
+        message = "Mock '$mockId' is used by Automaton Creator tests",
+    )
+
+    public class Storage(cause: Throwable) : AutomatonGrabberDeleteMockException(
+        message = "Unable to delete the mock from storage",
+        cause = cause,
+    )
+}
