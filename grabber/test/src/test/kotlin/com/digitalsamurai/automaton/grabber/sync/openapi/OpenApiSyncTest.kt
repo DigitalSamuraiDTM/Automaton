@@ -10,31 +10,24 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
-import java.nio.file.Path
+import java.io.File
 
 internal class OpenApiSyncTest : MongoTestFixture() {
-
-    @TempDir
-    lateinit var tempDir: Path
 
     @Test
     @DisplayName("OpenAPI-файл комплексно синхронизируется с MongoDB при добавлении, обновлении и удалении запросов")
     fun openApiSyncLifecycle() = runBlocking {
-        // Создаем OpenAPI-файл и записываем два запроса через frontend
+        // Загружаем начальную OpenAPI-спецификацию и записываем два запроса через frontend
         val frontend = OpenApiFileFrontend(grabber)
-        val inputFile = tempDir.resolve("openapi.yaml").toFile()
-        inputFile.writeText(openApiDocument(primaryDescription = "Initial request", includeSecondary = true))
-        frontend.grab(OpenApiFileInput(inputFile), integrationMeta).getOrThrow()
+        frontend.grab(OpenApiFileInput(openApiFile("initial.yaml")), integrationMeta).getOrThrow()
         val initialApi = storedApi()
         assertEquals(2, initialApi.servers.single().requests.size)
         val initialResponseId = checkNotNull(
             initialApi.storedRequest("/items", serverUrl = "http://openapi.test").responseData.getValue(200).id,
         )
 
-        // Обновляем первый запрос и удаляем второй через изменение файла
-        inputFile.writeText(openApiDocument(primaryDescription = "Updated request", includeSecondary = false))
-        frontend.grab(OpenApiFileInput(inputFile), integrationMeta).getOrThrow()
+        // Применяем измененную спецификацию с обновленным первым запросом и без второго
+        frontend.grab(OpenApiFileInput(openApiFile("updated.yaml")), integrationMeta).getOrThrow()
         val updatedApi = storedApi()
         assertEquals(1, updatedApi.servers.single().requests.size)
         assertEquals(
@@ -46,55 +39,24 @@ internal class OpenApiSyncTest : MongoTestFixture() {
             updatedApi.storedRequest("/items", serverUrl = "http://openapi.test").responseData.getValue(200).id,
         )
 
-        // Повторяем чтение файла и проверяем идемпотентность синхронизации
-        val repeatedDiff = frontend.grab(OpenApiFileInput(inputFile), integrationMeta).getOrThrow()
+        // Повторяем чтение измененной спецификации и проверяем идемпотентность синхронизации
+        val repeatedDiff = frontend.grab(
+            OpenApiFileInput(openApiFile("updated.yaml")),
+            integrationMeta,
+        ).getOrThrow()
         assertTrue(repeatedDiff.changes.isEmpty())
     }
 }
 
 /**
- * Creates an OpenAPI document for the integration lifecycle test.
+ * Resolves an OpenAPI test resource as a file.
  *
- * @param primaryDescription summary of the primary request.
- * @param includeSecondary whether the secondary request is present.
- * @return YAML OpenAPI document.
+ * @param fileName YAML file name in the OpenAPI sync resource directory.
+ * @return OpenAPI specification file.
  */
-private fun openApiDocument(primaryDescription: String, includeSecondary: Boolean): String {
-    val secondaryPath = if (includeSecondary) {
-        """
-  /health:
-    get:
-      summary: Health request
-      responses:
-        '204':
-          description: No content
-        """.trimIndent().prependIndent("  ")
-    } else {
-        ""
+private fun openApiFile(fileName: String): File {
+    val resource = checkNotNull(OpenApiSyncTest::class.java.getResource("/openapi/sync/$fileName")) {
+        "OpenAPI test resource not found: $fileName"
     }
-    return """
-openapi: 3.0.3
-info:
-  title: OpenAPI integration test
-  version: 1.0.0
-servers:
-  - url: http://openapi.test
-paths:
-  /items:
-    get:
-      summary: $primaryDescription
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - message
-                properties:
-                  message:
-                    type: string
-$secondaryPath
-    """.trimIndent()
+    return File(resource.toURI())
 }

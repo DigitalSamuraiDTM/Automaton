@@ -18,21 +18,25 @@ MongoDB не подменяется моком. Тесты проверяют ф
 grabber/test/
 ├── build.gradle.kts
 ├── README.md
-└── src/test/kotlin/com/digitalsamurai/automaton/grabber/
-    ├── mocks/
-    │   └── MockLifecycleTest.kt
-    ├── requests/
-    │   └── HttpRequestLifecycleTest.kt
-    ├── servers/
-    ├── sync/
-    │   ├── ApiSyncTest.kt
-    │   ├── ApiSyncConflictTest.kt
-    │   └── openapi/
-    │       └── OpenApiSyncTest.kt
-    └── support/
-        ├── MongoTestConfig.kt
-        ├── MongoTestFixture.kt
-        └── GrabberTestData.kt
+└── src/test/
+    ├── kotlin/com/digitalsamurai/automaton/grabber/
+    │   ├── mocks/
+    │   │   └── MockLifecycleTest.kt
+    │   ├── requests/
+    │   │   └── HttpRequestLifecycleTest.kt
+    │   ├── servers/
+    │   ├── sync/
+    │   │   ├── ApiSyncTest.kt
+    │   │   ├── ApiSyncConflictTest.kt
+    │   │   └── openapi/
+    │   │       └── OpenApiSyncTest.kt
+    │   └── support/
+    │       ├── MongoTestConfig.kt
+    │       ├── MongoTestFixture.kt
+    │       └── GrabberTestData.kt
+    └── resources/openapi/sync/
+        ├── initial.yaml
+        └── updated.yaml
 ```
 
 Перечисленные `*Test.kt` показывают назначение пакетов и допустимые имена файлов, а не требование создать все файлы сразу.
@@ -44,6 +48,7 @@ grabber/test/
 - `servers` — операции с серверами, их статусы и каскадные правила для дочерних запросов.
 - `sync` — сравнение деревьев, идемпотентность, транзакционность, конкурентность и общие сценарии синхронизации.
 - `sync/openapi` — сквозная цепочка `OpenAPI file -> ParsedApiMapper -> grabber.sync -> MongoDB`.
+- `resources/openapi` — обычные YAML-спецификации для OpenAPI-тестов, разложенные по сценариям. Спецификации не собираются строками в Kotlin-коде.
 - `support` — конфигурация, fixtures и генераторы тестовых данных. Здесь не размещаются классы с `@Test`.
 
 Не группировать тесты по техническим классам `SaaSMongoStorage`, `AutomatonGrabber` или `AutomatonGrabberMockInteractor`. Группировка всегда определяется бизнес-операцией. Если тест относится к нескольким сущностям, выбирается пакет операции, которая инициирует поведение. Например, деактивация запроса с обновлением моков находится в `requests/HttpRequestLifecycleTest.kt`.
