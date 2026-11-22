@@ -29,6 +29,32 @@ public abstract class AutomatonGrabberException(
         message = "Server '$serverUrl' was not found",
     )
 
+    public data class HttpRequestNotFound(
+        val serverUrl: String,
+        val path: String,
+        val type: HttpRequestType,
+    ) : AutomatonGrabberException(
+        message = "HTTP $type request '$path' was not found on server '$serverUrl'",
+    )
+
+    public data class TeamAccessDenied(
+        val serverUrl: String,
+    ) : AutomatonGrabberException(
+        message = "Only the team that owns server '$serverUrl' can manually manage its HTTP requests",
+    )
+
+    public data class UserActorRequired(
+        val serverUrl: String,
+    ) : AutomatonGrabberException(
+        message = "Only a user can manually manage HTTP requests on server '$serverUrl'",
+    )
+
+    public data class ServerManagedByIntegration(
+        val serverUrl: String,
+    ) : AutomatonGrabberException(
+        message = "HTTP requests cannot be managed manually on API-managed server '$serverUrl'",
+    )
+
     public data class InvalidResponse(
         val mockId: String,
         val responseId: String,
@@ -54,7 +80,15 @@ public abstract class AutomatonGrabberException(
     public data class ServerConcurrentModification(
         val serverUrl: String,
     ) : AutomatonGrabberException(
-        message = "Server '$serverUrl' was changed or deleted while adding an HTTP request",
+        message = "Server '$serverUrl' was changed or deleted while modifying its HTTP request tree",
+    )
+
+    public data class HttpRequestConcurrentModification(
+        val serverUrl: String,
+        val path: String,
+        val type: HttpRequestType,
+    ) : AutomatonGrabberException(
+        message = "HTTP $type request '$path' or its children changed during the operation on server '$serverUrl'",
     )
 }
 
@@ -149,24 +183,6 @@ public sealed class AutomatonGrabberAddHttpRequestException(
     cause: Throwable? = null,
 ) : AutomatonGrabberException(message, cause) {
 
-    public data class TeamAccessDenied(
-        val serverUrl: String,
-    ) : AutomatonGrabberAddHttpRequestException(
-        message = "Only the team that owns server '$serverUrl' can add HTTP requests",
-    )
-
-    public data class UserActorRequired(
-        val serverUrl: String,
-    ) : AutomatonGrabberAddHttpRequestException(
-        message = "Only a user can manually add an HTTP request to server '$serverUrl'",
-    )
-
-    public data class ServerManagedByIntegration(
-        val serverUrl: String,
-    ) : AutomatonGrabberAddHttpRequestException(
-        message = "HTTP requests cannot be added manually to API-managed server '$serverUrl'",
-    )
-
     public class DuplicateRequest(
         val serverUrl: String,
         val path: String,
@@ -179,6 +195,36 @@ public sealed class AutomatonGrabberAddHttpRequestException(
 
     public class Storage(cause: Throwable) : AutomatonGrabberAddHttpRequestException(
         message = "Unable to add the HTTP request to storage",
+        cause = cause,
+    )
+}
+
+public sealed class AutomatonGrabberDeleteHttpRequestException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public data class HasMocks(
+        val serverUrl: String,
+        val path: String,
+        val type: HttpRequestType,
+    ) : AutomatonGrabberDeleteHttpRequestException(
+        message = "HTTP $type request '$path' on server '$serverUrl' cannot be deleted while mocks depend on it",
+    )
+
+    public class Storage(cause: Throwable) : AutomatonGrabberDeleteHttpRequestException(
+        message = "Unable to delete the HTTP request from storage",
+        cause = cause,
+    )
+}
+
+public sealed class AutomatonGrabberDeactivateHttpRequestException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public class Storage(cause: Throwable) : AutomatonGrabberDeactivateHttpRequestException(
+        message = "Unable to deactivate the HTTP request in storage",
         cause = cause,
     )
 }

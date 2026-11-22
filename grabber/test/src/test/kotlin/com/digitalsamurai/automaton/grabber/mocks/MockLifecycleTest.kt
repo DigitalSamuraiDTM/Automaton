@@ -36,7 +36,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
         )
 
         // Проверяем отклонение мока, не соответствующего схеме ответа
-        val invalidAddition = grabber.mockInteractor.addMock(
+        val invalidAddition = grabber.mocks.addMock(
             AddMock(
                 id = "invalidMock",
                 name = "Invalid mock",
@@ -50,7 +50,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
         assertTrue(documents("mock").isEmpty())
 
         // Создаем валидный мок и записываем его в БД
-        val addedMock = grabber.mockInteractor.addMock(
+        val addedMock = grabber.mocks.addMock(
             AddMock(
                 id = "authorization200",
                 name = "Authorization success",
@@ -67,7 +67,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
 
         // Проверяем уникальность идентификатора и откат транзакции при дубликате
         val versionsBeforeDuplicate = documentVersions()
-        val duplicate = grabber.mockInteractor.addMock(
+        val duplicate = grabber.mocks.addMock(
             AddMock(
                 id = addedMock.id,
                 name = "Duplicate",
@@ -81,7 +81,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
         assertEquals(versionsBeforeDuplicate, documentVersions())
 
         // Обновляем название и содержимое мока с проверкой версий
-        val updatedMock = grabber.mockInteractor.updateMock(
+        val updatedMock = grabber.mocks.updateMock(
             UpdateMock(
                 mockId = addedMock.id,
                 responseId = responseId,
@@ -97,7 +97,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
         assertEquals(addedMock.version + 1, updatedMock.version)
 
         // Проверяем отклонение невалидного обновления и устаревшей версии
-        val invalidUpdate = grabber.mockInteractor.updateMock(
+        val invalidUpdate = grabber.mocks.updateMock(
             UpdateMock(
                 mockId = addedMock.id,
                 responseId = responseId,
@@ -109,7 +109,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             userMeta,
         )
         assertInstanceOf(AutomatonGrabberException.InvalidResponse::class.java, invalidUpdate.exceptionOrNull())
-        val staleUpdate = grabber.mockInteractor.updateMock(
+        val staleUpdate = grabber.mocks.updateMock(
             UpdateMock(
                 mockId = addedMock.id,
                 responseId = responseId,
@@ -126,7 +126,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
         )
 
         // Деактивируем мок и проверяем сохранение результата
-        val deactivatedMock = grabber.mockInteractor.deactivateMock(
+        val deactivatedMock = grabber.mocks.deactivateMock(
             DeactivateMock(
                 mockId = addedMock.id,
                 responseId = responseId,
@@ -141,7 +141,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
         assertEquals("INACTIVE", persistedStatus.getString("lifecycle"))
 
         // Проверяем конфликт повторной деактивации по устаревшей версии
-        val staleDeactivation = grabber.mockInteractor.deactivateMock(
+        val staleDeactivation = grabber.mocks.deactivateMock(
             DeactivateMock(
                 mockId = addedMock.id,
                 responseId = responseId,
@@ -155,7 +155,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
         )
 
         // Обновляем неактивный мок и проверяем сохранение его жизненного статуса
-        val updatedInactiveMock = grabber.mockInteractor.updateMock(
+        val updatedInactiveMock = grabber.mocks.updateMock(
             UpdateMock(
                 mockId = addedMock.id,
                 responseId = responseId,

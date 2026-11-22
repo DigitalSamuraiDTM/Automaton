@@ -1,0 +1,14 @@
+package com.digitalsamurai.automaton.grabber.representation.request
+
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
+
+/**
+ * @param serverUrl business key of the server that owns the request.
+ * @param path HTTP request path.
+ * @param type HTTP request method.
+ */
+public data class DeleteHttpRequest(
+    val serverUrl: String,
+    val path: String,
+    val type: HttpRequestType,
+) : AutomatonGrabberRequest

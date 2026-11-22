@@ -3,10 +3,12 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo.ext
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.mocks.validateAgainst
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ResponseData
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoStorage.Companion.MOCK_NODE
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoStorage.Companion.RESPONSE_NODE
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoStorage.Companion.SERVER_NODE
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoHttpRequestDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoHttpResponseDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoMockDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeDto
@@ -138,6 +140,28 @@ internal interface SaaSMongoStorageExt {
             headers = headers.map { it.toDomain() },
             body = body?.toDomain(),
             id = id.toHexString(),
+        )
+    }
+
+    /**
+     * Converts a request DTO and its responses into the domain representation.
+     *
+     * @param responses persisted child response DTOs.
+     * @return domain HTTP request with public response identifiers.
+     */
+    fun SaaSMongoHttpRequestDto.toDomain(
+        responses: List<SaaSMongoHttpResponseDto>,
+    ): ParsedApiRequest.Http {
+        val responseData = responses.sortedBy { it.statusCode }
+            .associate { response -> response.statusCode to response.toResponseData() }
+        return ParsedApiRequest.Http(
+            path = path,
+            pathParameters = pathParameters.toDomain(),
+            type = type.toDomain(),
+            description = description,
+            requestData = requestData.toDomain(),
+            responseData = responseData,
+            status = status.toDomain(),
         )
     }
 

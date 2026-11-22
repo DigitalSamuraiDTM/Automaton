@@ -42,7 +42,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
 
         // Создаем мок и привязываем его к ответу зависимого запроса
         val responseId = checkNotNull(storedApi.storedRequest("/dependent").responseData.getValue(200).id)
-        grabber.mockInteractor.addMock(
+        grabber.mocks.addMock(
             AddMock(
                 id = "dependent200",
                 name = "Dependent response",
