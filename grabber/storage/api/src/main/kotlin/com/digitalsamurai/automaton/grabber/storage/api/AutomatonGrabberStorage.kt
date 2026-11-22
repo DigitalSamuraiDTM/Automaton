@@ -1,5 +1,6 @@
 package com.digitalsamurai.automaton.grabber.storage.api
 
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
@@ -11,6 +12,8 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdat
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
+import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
@@ -47,6 +50,27 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
         request: SyncApi,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException>
+
+    /**
+     * Adds an HTTP request after enforcing manual management and team ownership policies.
+     *
+     * @param request parent server business key and HTTP request to add.
+     * @param meta metadata required by the storage.
+     * @return active HTTP request with persisted response identifiers or a typed error.
+     */
+    @Throws(
+        AutomatonGrabberException.ServerNotFound::class,
+        AutomatonGrabberAddHttpRequestException.TeamAccessDenied::class,
+        AutomatonGrabberAddHttpRequestException.UserActorRequired::class,
+        AutomatonGrabberAddHttpRequestException.ServerManagedByIntegration::class,
+        AutomatonGrabberAddHttpRequestException.DuplicateRequest::class,
+        AutomatonGrabberException.ServerConcurrentModification::class,
+        AutomatonGrabberAddHttpRequestException.Storage::class,
+    )
+    public suspend fun addHttpRequest(
+        request: AddHttpRequest,
+        meta: M,
+    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException>
 
     /**
      * Adds a mock after validating its response and project-wide identifier.

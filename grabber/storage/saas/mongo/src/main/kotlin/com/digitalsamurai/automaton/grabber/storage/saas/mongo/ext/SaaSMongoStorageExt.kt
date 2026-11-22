@@ -6,12 +6,15 @@ import com.digitalsamurai.automaton.grabber.representation.mocks.validateAgainst
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ResponseData
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoStorage.Companion.MOCK_NODE
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoStorage.Companion.RESPONSE_NODE
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoStorage.Companion.SERVER_NODE
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoHttpResponseDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoMockDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoNodeMetadataDto
+import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSMongoServerDto
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.toDomain
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.toDto
+import com.mongodb.MongoWriteException
 import com.mongodb.client.model.Filters
 import com.mongodb.kotlin.client.coroutine.ClientSession
 import com.mongodb.kotlin.client.coroutine.MongoClient
@@ -49,6 +52,26 @@ internal interface SaaSMongoStorageExt {
      */
     suspend fun MongoCollection<SaaSMongoNodeDto>.documents(teamId: String): List<SaaSMongoNodeDto> {
         return find(Filters.eq("metadata.teamId", teamId)).toList()
+    }
+
+    /**
+     * Finds all server documents with the specified business key.
+     *
+     * @param url server URL business key.
+     * @return non-empty list of matching servers across teams.
+     * @throws AutomatonGrabberException.ServerNotFound when no server has the requested URL.
+     */
+    suspend fun MongoCollection<SaaSMongoNodeDto>.servers(url: String): List<SaaSMongoServerDto> {
+        val documents = find(
+            Filters.and(
+                Filters.eq("nodeType", SERVER_NODE),
+                Filters.eq("url", url),
+            ),
+        ).toList().filterIsInstance<SaaSMongoServerDto>()
+        if (documents.isEmpty()) {
+            throw AutomatonGrabberException.ServerNotFound(url)
+        }
+        return documents
     }
 
     /**
@@ -152,6 +175,26 @@ internal interface SaaSMongoStorageExt {
                 session.abortTransaction()
                 throw exception
             }
+        }
+    }
+
+    /**
+     * Inserts a document or delegates a MongoDB write error to the supplied handler.
+     *
+     * @param session session owning the transaction.
+     * @param document document to insert.
+     * @param throwable handler that maps or throws a typed operation error.
+     * @return Unit after insertion succeeds or the handler finishes.
+     */
+    suspend fun MongoCollection<SaaSMongoNodeDto>.insertOneOr(
+        session: ClientSession,
+        document: SaaSMongoNodeDto,
+        throwable: (MongoWriteException) -> Unit,
+    ) {
+        try {
+            insertOne(session, document)
+        } catch (exception: MongoWriteException) {
+            throwable(exception)
         }
     }
 

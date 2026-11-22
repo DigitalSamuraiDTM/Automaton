@@ -1,5 +1,6 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
@@ -20,6 +21,7 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGr
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
+import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
@@ -215,6 +217,66 @@ internal class SaaSMongoStorage(
                 }
             }
             diff
+        }
+    }
+
+    /**
+     * Adds an active HTTP request and its responses to a manually managed team server.
+     *
+     * @param request parent server business key and HTTP request to add.
+     * @param meta MongoDB storage metadata.
+     * @return active HTTP request with persisted response identifiers or a typed error.
+     */
+    override suspend fun addHttpRequest(
+        request: AddHttpRequest,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberException
+                    ?: AutomatonGrabberAddHttpRequestException.Storage(exception)
+            },
+        ) {
+            val serverDocuments = collection.servers(request.serverUrl)
+            // TODO разрешать смежным командам только после появления отдельной политики сервера.
+            val serverDocument = serverDocuments.firstOrNull { it.metadata.teamId == meta.teamId }
+                ?: throw AutomatonGrabberAddHttpRequestException.TeamAccessDenied(request.serverUrl)
+            if (meta.actor !is SaaSActorMeta.User) {
+                throw AutomatonGrabberAddHttpRequestException.UserActorRequired(request.serverUrl)
+            }
+            if (serverDocument.metadata.management !is SaaSManagementMetaDto.ManualDto) {
+                throw AutomatonGrabberAddHttpRequestException.ServerManagedByIntegration(request.serverUrl)
+            }
+
+            val addedRequest = request.request.applyAddStatusPolicy()
+            val documents = createHttpRequestDtos(
+                request = addedRequest,
+                serverId = serverDocument.id,
+                metadata = createNodeMetadata(meta),
+            )
+            client.withTransaction { session ->
+                collection.replaceByVersion(
+                    session = session,
+                    id = serverDocument.id,
+                    expectedVersion = serverDocument.metadata.version,
+                    document = serverDocument.withUpdatedMetadata(meta, Instant.now()),
+                ) {
+                    throw AutomatonGrabberException.ServerConcurrentModification(request.serverUrl)
+                }
+                documents.forEach { document ->
+                    collection.insertOneOr(session, document) { exception ->
+                        throw AutomatonGrabberAddHttpRequestException.DuplicateRequest(
+                            serverUrl = request.serverUrl,
+                            path = addedRequest.path,
+                            type = addedRequest.type,
+                            cause = exception,
+                        )
+                    }
+                }
+            }
+            val responseData = documents.filterIsInstance<SaaSMongoHttpResponseDto>()
+                .associate { response -> response.statusCode to response.toResponseData() }
+            addedRequest.copy(responseData = responseData)
         }
     }
 

@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.grabber.representation
 
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
 
 public abstract class AutomatonGrabberException(
     message: String? = null,
@@ -20,6 +21,12 @@ public abstract class AutomatonGrabberException(
         val responseId: String,
     ) : AutomatonGrabberException(
         message = "Mock '$mockId' linked to response '$responseId' was not found",
+    )
+
+    public data class ServerNotFound(
+        val serverUrl: String,
+    ) : AutomatonGrabberException(
+        message = "Server '$serverUrl' was not found",
     )
 
     public data class InvalidResponse(
@@ -42,6 +49,12 @@ public abstract class AutomatonGrabberException(
         val responseId: String,
     ) : AutomatonGrabberException(
         message = "Mock '$mockId' was changed or deleted while updating it",
+    )
+
+    public data class ServerConcurrentModification(
+        val serverUrl: String,
+    ) : AutomatonGrabberException(
+        message = "Server '$serverUrl' was changed or deleted while adding an HTTP request",
     )
 }
 
@@ -127,6 +140,45 @@ public sealed class AutomatonGrabberDeleteMockException(
 
     public class Storage(cause: Throwable) : AutomatonGrabberDeleteMockException(
         message = "Unable to delete the mock from storage",
+        cause = cause,
+    )
+}
+
+public sealed class AutomatonGrabberAddHttpRequestException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public data class TeamAccessDenied(
+        val serverUrl: String,
+    ) : AutomatonGrabberAddHttpRequestException(
+        message = "Only the team that owns server '$serverUrl' can add HTTP requests",
+    )
+
+    public data class UserActorRequired(
+        val serverUrl: String,
+    ) : AutomatonGrabberAddHttpRequestException(
+        message = "Only a user can manually add an HTTP request to server '$serverUrl'",
+    )
+
+    public data class ServerManagedByIntegration(
+        val serverUrl: String,
+    ) : AutomatonGrabberAddHttpRequestException(
+        message = "HTTP requests cannot be added manually to API-managed server '$serverUrl'",
+    )
+
+    public class DuplicateRequest(
+        val serverUrl: String,
+        val path: String,
+        val type: HttpRequestType,
+        cause: Throwable? = null,
+    ) : AutomatonGrabberAddHttpRequestException(
+        message = "HTTP $type request '$path' already exists on server '$serverUrl'",
+        cause = cause,
+    )
+
+    public class Storage(cause: Throwable) : AutomatonGrabberAddHttpRequestException(
+        message = "Unable to add the HTTP request to storage",
         cause = cause,
     )
 }
