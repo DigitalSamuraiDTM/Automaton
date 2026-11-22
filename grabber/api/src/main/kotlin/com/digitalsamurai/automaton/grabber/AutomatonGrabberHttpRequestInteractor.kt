@@ -5,10 +5,12 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeact
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteHttpRequest
+import com.digitalsamurai.automaton.grabber.representation.request.UpdateHttpRequest
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
 
@@ -37,6 +39,30 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
         meta: M,
     ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
         return storage.addHttpRequest(request = request, meta = meta)
+    }
+
+    /**
+     * Updates an HTTP request and marks all dependent mocks as requiring validation.
+     *
+     * @param request current HTTP request business key and new mutable request data.
+     * @param meta metadata required by the storage.
+     * @return updated HTTP request with persisted response identifiers or a typed error.
+     */
+    @Throws(
+        AutomatonGrabberException.ServerNotFound::class,
+        AutomatonGrabberException.HttpRequestNotFound::class,
+        AutomatonGrabberException.TeamAccessDenied::class,
+        AutomatonGrabberException.UserActorRequired::class,
+        AutomatonGrabberException.ServerManagedByIntegration::class,
+        AutomatonGrabberUpdateHttpRequestException.ResponseHasMocks::class,
+        AutomatonGrabberException.HttpRequestConcurrentModification::class,
+        AutomatonGrabberUpdateHttpRequestException.Storage::class,
+    )
+    public suspend fun updateHttpRequest(
+        request: UpdateHttpRequest,
+        meta: M,
+    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
+        return storage.updateHttpRequest(request = request, meta = meta)
     }
 
     /**

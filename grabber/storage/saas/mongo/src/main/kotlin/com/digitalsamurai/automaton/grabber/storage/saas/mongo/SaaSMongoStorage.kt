@@ -10,6 +10,7 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberExcep
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyAddStatusPolicy
@@ -31,6 +32,7 @@ import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMoc
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
+import com.digitalsamurai.automaton.grabber.representation.request.UpdateHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
 import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.HttpRequestRemovalAction
 import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.applyAddStatusPolicy
@@ -261,6 +263,156 @@ internal class SaaSMongoStorage(
             val requestDocument = documents.filterIsInstance<SaaSMongoHttpRequestDto>().single()
             val responses = documents.filterIsInstance<SaaSMongoHttpResponseDto>()
             requestDocument.toDomain(responses)
+        }
+    }
+
+    /**
+     * Updates an HTTP request and its responses and cascades mock validation in one transaction.
+     *
+     * @param request current HTTP request business key and new mutable request data.
+     * @param meta MongoDB storage metadata.
+     * @return updated HTTP request with persisted response identifiers or a typed error.
+     */
+    override suspend fun updateHttpRequest(
+        request: UpdateHttpRequest,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberException
+                    ?: AutomatonGrabberUpdateHttpRequestException.Storage(exception)
+            },
+        ) {
+            val serverDocument = manuallyManagedServer(request.serverUrl, meta)
+            val documents = collection.documents(meta.teamId)
+            val requestDocument = findHttpRequestDocument(
+                documents = documents,
+                serverId = serverDocument.id,
+                serverUrl = request.serverUrl,
+                path = request.path,
+                type = request.type,
+            )
+            val currentResponses = documents.filterIsInstance<SaaSMongoHttpResponseDto>()
+                .filter { it.requestId == requestDocument.id }
+            val currentResponsesByStatus = currentResponses.associateBy { it.statusCode }
+            val responseIds = currentResponses.map { it.id }.toSet()
+            val mocks = documents.filterIsInstance<SaaSMongoMockDto>()
+                .filter { it.responseId in responseIds }
+            val updatedRequestDocument = requestDocument.copy(
+                pathParameters = request.request.pathParameters.toDto(),
+                description = request.request.description,
+                requestData = request.request.requestData.toDto(),
+            )
+            val newResponseMetadata = createNodeMetadata(meta)
+            val updatedResponses = request.request.responseData.map { (statusCode, response) ->
+                val currentResponse = currentResponsesByStatus[statusCode]
+                if (currentResponse == null) {
+                    createResponseDto(
+                        id = ObjectId(),
+                        requestId = requestDocument.id,
+                        metadata = newResponseMetadata,
+                        statusCode = statusCode,
+                        response = response,
+                    )
+                } else {
+                    currentResponse.copy(
+                        description = response.description,
+                        headers = response.headers.map { it.toDto() },
+                        body = response.body?.toDto(),
+                    )
+                }
+            }
+            val updatedResponsesById = updatedResponses.associateBy { it.id }
+            val removedResponses = currentResponses.filterNot { it.id in updatedResponsesById }
+            val removedResponseIds = removedResponses.map { it.id }.toSet()
+            val dependentMock = mocks.firstOrNull { it.responseId in removedResponseIds }
+            if (dependentMock != null) {
+                val statusCode = removedResponses.first { it.id == dependentMock.responseId }.statusCode
+                throw AutomatonGrabberUpdateHttpRequestException.ResponseHasMocks(
+                    serverUrl = request.serverUrl,
+                    path = request.path,
+                    type = request.type,
+                    statusCode = statusCode,
+                )
+            }
+            val updatedMocks = mocks.mapNotNull { mock ->
+                val updatedStatus = mock.toDomain().applyRequestChangeStatusPolicy().status.toDto()
+                if (updatedStatus == mock.status) {
+                    null
+                } else {
+                    mock.copy(status = updatedStatus)
+                }
+            }
+            val currentResponseIds = currentResponses.map { it.id }.toSet()
+            val newResponses = updatedResponses.filterNot { it.id in currentResponseIds }
+            val timestamp = Instant.now()
+
+            client.withTransaction { session ->
+                collection.replaceByVersion(
+                    session = session,
+                    id = requestDocument.id,
+                    expectedVersion = requestDocument.metadata.version,
+                    document = updatedRequestDocument.withUpdatedMetadata(meta, timestamp),
+                ) {
+                    throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                        serverUrl = request.serverUrl,
+                        path = request.path,
+                        type = request.type,
+                    )
+                }
+                currentResponses.forEach { currentResponse ->
+                    val updatedResponse = updatedResponsesById[currentResponse.id] ?: return@forEach
+                    collection.replaceByVersion(
+                        session = session,
+                        id = currentResponse.id,
+                        expectedVersion = currentResponse.metadata.version,
+                        document = updatedResponse.withUpdatedMetadata(meta, timestamp),
+                    ) {
+                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                            serverUrl = request.serverUrl,
+                            path = request.path,
+                            type = request.type,
+                        )
+                    }
+                }
+                newResponses.forEach { response ->
+                    collection.insertOneOr(session, response) {
+                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                            serverUrl = request.serverUrl,
+                            path = request.path,
+                            type = request.type,
+                        )
+                    }
+                }
+                removedResponses.forEach { response ->
+                    collection.deleteByVersion(
+                        session = session,
+                        id = response.id,
+                        expectedVersion = response.metadata.version,
+                    ) {
+                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                            serverUrl = request.serverUrl,
+                            path = request.path,
+                            type = request.type,
+                        )
+                    }
+                }
+                updatedMocks.forEach { mock ->
+                    collection.replaceByVersion(
+                        session = session,
+                        id = mock.id,
+                        expectedVersion = mock.metadata.version,
+                        document = mock.withUpdatedMetadata(meta, timestamp),
+                    ) {
+                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                            serverUrl = request.serverUrl,
+                            path = request.path,
+                            type = request.type,
+                        )
+                    }
+                }
+            }
+            updatedRequestDocument.toDomain(updatedResponses)
         }
     }
 

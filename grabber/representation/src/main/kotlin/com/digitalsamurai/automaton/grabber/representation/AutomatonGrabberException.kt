@@ -199,6 +199,27 @@ public sealed class AutomatonGrabberAddHttpRequestException(
     )
 }
 
+public sealed class AutomatonGrabberUpdateHttpRequestException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public data class ResponseHasMocks(
+        val serverUrl: String,
+        val path: String,
+        val type: HttpRequestType,
+        val statusCode: Int,
+    ) : AutomatonGrabberUpdateHttpRequestException(
+        message = "Response '$statusCode' of HTTP $type request '$path' on server '$serverUrl' " +
+            "cannot be removed while mocks depend on it",
+    )
+
+    public class Storage(cause: Throwable) : AutomatonGrabberUpdateHttpRequestException(
+        message = "Unable to update the HTTP request in storage",
+        cause = cause,
+    )
+}
+
 public sealed class AutomatonGrabberDeleteHttpRequestException(
     message: String? = null,
     cause: Throwable? = null,
