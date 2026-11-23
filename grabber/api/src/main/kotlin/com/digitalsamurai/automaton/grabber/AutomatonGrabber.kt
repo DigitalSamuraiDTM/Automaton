@@ -53,6 +53,9 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
         storage.close()
     }
 
+    /** Provides server-specific operations without mixing them with API synchronization. */
+    public val servers: AutomatonGrabberServerInteractor<M> = AutomatonGrabberServerInteractor(storage)
+
     /** Provides HTTP-request-specific operations without mixing them with API synchronization. */
     public val request: AutomatonGrabberHttpRequestInteractor<M> =
         AutomatonGrabberHttpRequestInteractor(storage)

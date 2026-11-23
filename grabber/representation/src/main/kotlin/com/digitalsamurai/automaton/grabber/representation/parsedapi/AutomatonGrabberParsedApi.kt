@@ -16,6 +16,7 @@ public data class AutomatonGrabberParsedApi(
         val name: String,
         val url: String,
         val requests: List<ParsedApiRequest>,
+        val status: ServerLifecycleStatus = ServerLifecycleStatus.ACTIVE,
     )
 }
 

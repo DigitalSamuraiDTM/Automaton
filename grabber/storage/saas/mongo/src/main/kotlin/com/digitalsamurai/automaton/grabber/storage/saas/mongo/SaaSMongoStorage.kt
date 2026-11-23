@@ -2,10 +2,13 @@ package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddServerException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateServerException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteServerException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
@@ -27,10 +30,13 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRe
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
 import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
+import com.digitalsamurai.automaton.grabber.representation.request.AddServer
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeactivateServer
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeleteServer
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
@@ -39,6 +45,8 @@ import com.digitalsamurai.automaton.grabber.representation.requests.policies.sta
 import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.applyDeactivateStatusPolicy as applyHttpRequestDeactivateStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.resolveRemovalStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.runCatching
+import com.digitalsamurai.automaton.grabber.representation.servers.policies.statuses.applyAddStatusPolicy as applyServerAddStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.servers.policies.statuses.applyDeactivateStatusPolicy as applyServerDeactivateStatusPolicy
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.ext.SaaSMongoStorageExt
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSActorDto
@@ -172,6 +180,7 @@ internal class SaaSMongoStorage(
                     name = serverDocument.name,
                     url = serverDocument.url,
                     requests = requests,
+                    status = serverDocument.status.toDomain(),
                 )
             }
         return AutomatonGrabberParsedApi(
@@ -213,6 +222,202 @@ internal class SaaSMongoStorage(
                 }
             }
             diff
+        }
+    }
+
+    /**
+     * Adds an active manually managed server for the current user's team.
+     *
+     * @param request URL of the server to add.
+     * @param meta MongoDB storage metadata.
+     * @return added server or a typed uniqueness, actor or storage error.
+     */
+    override suspend fun addServer(
+        request: AddServer,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberException
+                    ?: AutomatonGrabberAddServerException.Storage(exception)
+            },
+        ) {
+            if (meta.actor !is SaaSActorMeta.User) {
+                throw AutomatonGrabberException.UserActorRequired(request.url)
+            }
+            val addedServer = AutomatonGrabberParsedApi.Server(
+                name = request.url,
+                url = request.url,
+                requests = emptyList(),
+            ).applyServerAddStatusPolicy()
+            val document = SaaSMongoServerDto(
+                id = ObjectId(),
+                metadata = createNodeMetadata(meta),
+                name = addedServer.name,
+                url = addedServer.url,
+                status = addedServer.status.toDto(),
+            )
+            try {
+                collection.insertOne(document)
+            } catch (exception: MongoWriteException) {
+                throw AutomatonGrabberAddServerException.DuplicateServer(request.url, exception)
+            }
+            addedServer
+        }
+    }
+
+    /**
+     * Deletes a manually managed server only when it has no HTTP requests.
+     *
+     * @param request server URL business key.
+     * @param meta MongoDB storage metadata.
+     * @return deleted server or a typed dependency, access, concurrency or storage error.
+     */
+    override suspend fun deleteServer(
+        request: DeleteServer,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberException
+                    ?: AutomatonGrabberDeleteServerException.Storage(exception)
+            },
+        ) {
+            val serverDocument = manuallyManagedServer(request.url, meta)
+            val documents = collection.documents(meta.teamId)
+            val hasRequests = documents.filterIsInstance<SaaSMongoHttpRequestDto>()
+                .any { it.serverId == serverDocument.id }
+            if (hasRequests) {
+                throw AutomatonGrabberDeleteServerException.HasRequests(request.url)
+            }
+            client.withTransaction { session ->
+                collection.deleteByVersion(
+                    session = session,
+                    id = serverDocument.id,
+                    expectedVersion = serverDocument.metadata.version,
+                ) {
+                    throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                }
+            }
+            AutomatonGrabberParsedApi.Server(
+                name = serverDocument.name,
+                url = serverDocument.url,
+                requests = emptyList(),
+                status = serverDocument.status.toDomain(),
+            )
+        }
+    }
+
+    /**
+     * Deactivates a server, its requests and all dependent mocks in one transaction.
+     * Responses retain their data and act as CAS guards against concurrent mock changes.
+     *
+     * @param request server URL business key.
+     * @param meta MongoDB storage metadata.
+     * @return inactive server tree or a typed access, concurrency or storage error.
+     */
+    override suspend fun deactivateServer(
+        request: DeactivateServer,
+        meta: SaaSMongoStorageMeta,
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
+        return runCatching(
+            errorMapper = { exception ->
+                exception as? AutomatonGrabberException
+                    ?: AutomatonGrabberDeactivateServerException.Storage(exception)
+            },
+        ) {
+            val serverDocument = manuallyManagedServer(request.url, meta)
+            val documents = collection.documents(meta.teamId)
+            val requests = documents.filterIsInstance<SaaSMongoHttpRequestDto>()
+                .filter { it.serverId == serverDocument.id }
+            val requestIds = requests.map { it.id }.toSet()
+            val responses = documents.filterIsInstance<SaaSMongoHttpResponseDto>()
+                .filter { it.requestId in requestIds }
+            val responseIds = responses.map { it.id }.toSet()
+            val mocks = documents.filterIsInstance<SaaSMongoMockDto>()
+                .filter { it.responseId in responseIds }
+            val currentDomainRequests = requests.map { requestDocument ->
+                requestDocument.toDomain(responses.filter { it.requestId == requestDocument.id })
+            }
+            val deactivatedServer = AutomatonGrabberParsedApi.Server(
+                name = serverDocument.name,
+                url = serverDocument.url,
+                requests = currentDomainRequests,
+            ).applyServerDeactivateStatusPolicy()
+            val updatedServerDocument = serverDocument.copy(status = deactivatedServer.status.toDto())
+            val updatedRequests = requests.mapNotNull { requestDocument ->
+                if (requestDocument.status.toDomain() == HttpRequestLifecycleStatus.INACTIVE) {
+                    null
+                } else {
+                    requestDocument.copy(status = HttpRequestLifecycleStatus.INACTIVE.toDto())
+                }
+            }
+            val updatedMocks = mocks.mapNotNull { mock ->
+                val deactivation = DeactivateMock(
+                    mockId = mock.mockId,
+                    responseId = mock.responseId.toHexString(),
+                    version = mock.metadata.version,
+                ).applyDeactivateStatusPolicy()
+                val lifecycle = deactivation.lifecycle.toDto()
+                if (mock.status.lifecycle == lifecycle) {
+                    null
+                } else {
+                    mock.copy(status = mock.status.copy(lifecycle = lifecycle))
+                }
+            }
+            val updatedRequestsById = updatedRequests.associateBy { it.id }
+
+            if (updatedServerDocument != serverDocument || updatedRequests.isNotEmpty() || updatedMocks.isNotEmpty()) {
+                val timestamp = Instant.now()
+                client.withTransaction { session ->
+                    if (updatedServerDocument != serverDocument) {
+                        collection.replaceByVersion(
+                            session = session,
+                            id = serverDocument.id,
+                            expectedVersion = serverDocument.metadata.version,
+                            document = updatedServerDocument.withUpdatedMetadata(meta, timestamp),
+                        ) {
+                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                        }
+                    }
+                    updatedRequests.forEach { requestDocument ->
+                        collection.replaceByVersion(
+                            session = session,
+                            id = requestDocument.id,
+                            expectedVersion = requestDocument.metadata.version,
+                            document = requestDocument.withUpdatedMetadata(meta, timestamp),
+                        ) {
+                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                        }
+                    }
+                    responses.forEach { response ->
+                        collection.replaceByVersion(
+                            session = session,
+                            id = response.id,
+                            expectedVersion = response.metadata.version,
+                            document = response.withUpdatedMetadata(meta, timestamp),
+                        ) {
+                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                        }
+                    }
+                    updatedMocks.forEach { mock ->
+                        collection.replaceByVersion(
+                            session = session,
+                            id = mock.id,
+                            expectedVersion = mock.metadata.version,
+                            document = mock.withUpdatedMetadata(meta, timestamp),
+                        ) {
+                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                        }
+                    }
+                }
+            }
+            deactivatedServer.copy(
+                requests = requests.map { requestDocument ->
+                    val updatedRequest = updatedRequestsById[requestDocument.id] ?: requestDocument
+                    updatedRequest.toDomain(responses.filter { it.requestId == requestDocument.id })
+                },
+            )
         }
     }
 

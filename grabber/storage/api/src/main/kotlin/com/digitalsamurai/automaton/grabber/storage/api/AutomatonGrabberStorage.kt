@@ -2,10 +2,13 @@ package com.digitalsamurai.automaton.grabber.storage.api
 
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddServerException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateServerException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
+import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteServerException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
@@ -18,10 +21,13 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGr
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
+import com.digitalsamurai.automaton.grabber.representation.request.AddServer
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeactivateServer
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
+import com.digitalsamurai.automaton.grabber.representation.request.DeleteServer
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
@@ -56,6 +62,64 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
         request: SyncApi,
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException>
+
+    /**
+     * Adds an active manually managed server for the current user's team.
+     *
+     * @param request URL of the server to add.
+     * @param meta metadata required by the storage.
+     * @return added server or a typed uniqueness, actor or storage error.
+     */
+    @Throws(
+        AutomatonGrabberException.UserActorRequired::class,
+        AutomatonGrabberAddServerException.DuplicateServer::class,
+        AutomatonGrabberAddServerException.Storage::class,
+    )
+    public suspend fun addServer(
+        request: AddServer,
+        meta: M,
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException>
+
+    /**
+     * Deletes a manually managed server only when it has no HTTP requests.
+     *
+     * @param request server URL business key.
+     * @param meta metadata required by the storage.
+     * @return deleted server or a typed dependency, access, concurrency or storage error.
+     */
+    @Throws(
+        AutomatonGrabberException.ServerNotFound::class,
+        AutomatonGrabberException.TeamAccessDenied::class,
+        AutomatonGrabberException.UserActorRequired::class,
+        AutomatonGrabberException.ServerManagedByIntegration::class,
+        AutomatonGrabberDeleteServerException.HasRequests::class,
+        AutomatonGrabberException.ServerConcurrentModification::class,
+        AutomatonGrabberDeleteServerException.Storage::class,
+    )
+    public suspend fun deleteServer(
+        request: DeleteServer,
+        meta: M,
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException>
+
+    /**
+     * Deactivates a server, its HTTP requests and all dependent mocks in one transaction.
+     *
+     * @param request server URL business key.
+     * @param meta metadata required by the storage.
+     * @return inactive server tree or a typed access, concurrency or storage error.
+     */
+    @Throws(
+        AutomatonGrabberException.ServerNotFound::class,
+        AutomatonGrabberException.TeamAccessDenied::class,
+        AutomatonGrabberException.UserActorRequired::class,
+        AutomatonGrabberException.ServerManagedByIntegration::class,
+        AutomatonGrabberException.ServerConcurrentModification::class,
+        AutomatonGrabberDeactivateServerException.Storage::class,
+    )
+    public suspend fun deactivateServer(
+        request: DeactivateServer,
+        meta: M,
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException>
 
     /**
      * Adds an HTTP request after enforcing manual management and team ownership policies.

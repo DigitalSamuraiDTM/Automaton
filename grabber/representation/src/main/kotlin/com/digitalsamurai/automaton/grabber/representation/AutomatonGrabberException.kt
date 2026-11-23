@@ -40,19 +40,19 @@ public abstract class AutomatonGrabberException(
     public data class TeamAccessDenied(
         val serverUrl: String,
     ) : AutomatonGrabberException(
-        message = "Only the team that owns server '$serverUrl' can manually manage its HTTP requests",
+        message = "Only the team that owns server '$serverUrl' can manually manage it",
     )
 
     public data class UserActorRequired(
         val serverUrl: String,
     ) : AutomatonGrabberException(
-        message = "Only a user can manually manage HTTP requests on server '$serverUrl'",
+        message = "Only a user can manually manage server '$serverUrl'",
     )
 
     public data class ServerManagedByIntegration(
         val serverUrl: String,
     ) : AutomatonGrabberException(
-        message = "HTTP requests cannot be managed manually on API-managed server '$serverUrl'",
+        message = "Server '$serverUrl' and its tree cannot be managed manually while API-managed",
     )
 
     public data class InvalidResponse(
@@ -174,6 +174,53 @@ public sealed class AutomatonGrabberDeleteMockException(
 
     public class Storage(cause: Throwable) : AutomatonGrabberDeleteMockException(
         message = "Unable to delete the mock from storage",
+        cause = cause,
+    )
+}
+
+public sealed class AutomatonGrabberAddServerException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public class DuplicateServer(
+        val url: String,
+        cause: Throwable? = null,
+    ) : AutomatonGrabberAddServerException(
+        message = "Server '$url' already exists in the current team",
+        cause = cause,
+    )
+
+    public class Storage(cause: Throwable) : AutomatonGrabberAddServerException(
+        message = "Unable to add the server to storage",
+        cause = cause,
+    )
+}
+
+public sealed class AutomatonGrabberDeleteServerException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public data class HasRequests(
+        val url: String,
+    ) : AutomatonGrabberDeleteServerException(
+        message = "Server '$url' cannot be deleted while HTTP requests depend on it",
+    )
+
+    public class Storage(cause: Throwable) : AutomatonGrabberDeleteServerException(
+        message = "Unable to delete the server from storage",
+        cause = cause,
+    )
+}
+
+public sealed class AutomatonGrabberDeactivateServerException(
+    message: String? = null,
+    cause: Throwable? = null,
+) : AutomatonGrabberException(message, cause) {
+
+    public class Storage(cause: Throwable) : AutomatonGrabberDeactivateServerException(
+        message = "Unable to deactivate the server in storage",
         cause = cause,
     )
 }

@@ -13,6 +13,7 @@ internal data class SaaSMongoServerDto(
     override val metadata: SaaSMongoNodeMetadataDto,
     val name: String,
     val url: String,
+    val status: SaaSMongoServerLifecycleStatusDto = SaaSMongoServerLifecycleStatusDto.ACTIVE,
 ) : SaaSMongoNodeDto {
     override val nodeType: String = "server"
 }
