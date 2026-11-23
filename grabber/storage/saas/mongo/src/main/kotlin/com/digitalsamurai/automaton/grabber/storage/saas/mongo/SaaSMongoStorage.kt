@@ -24,7 +24,7 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGr
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
-import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestLifecycleStatus
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.compare
@@ -346,10 +346,10 @@ internal class SaaSMongoStorage(
             ).applyServerDeactivateStatusPolicy()
             val updatedServerDocument = serverDocument.copy(status = deactivatedServer.status.toDto())
             val updatedRequests = requests.mapNotNull { requestDocument ->
-                if (requestDocument.status.toDomain() == HttpRequestLifecycleStatus.INACTIVE) {
+                if (requestDocument.status.toDomain() == LifecycleStatus.INACTIVE) {
                     null
                 } else {
-                    requestDocument.copy(status = HttpRequestLifecycleStatus.INACTIVE.toDto())
+                    requestDocument.copy(status = LifecycleStatus.INACTIVE.toDto())
                 }
             }
             val updatedMocks = mocks.mapNotNull { mock ->
@@ -1229,12 +1229,12 @@ internal class SaaSMongoStorage(
                                 HttpRequestRemovalAction.DELETE -> operations += requestDocument.toDelete(node)
                                 HttpRequestRemovalAction.DEACTIVATE -> {
                                     val requestChanged = requestDocument.status.toDomain() !=
-                                        HttpRequestLifecycleStatus.INACTIVE
+                                        LifecycleStatus.INACTIVE
                                     if (requestChanged) {
                                         operations += SaaSMongoSyncOperation.Update(
                                             node = node,
                                             document = requestDocument.copy(
-                                                status = HttpRequestLifecycleStatus.INACTIVE.toDto(),
+                                                status = LifecycleStatus.INACTIVE.toDto(),
                                             ),
                                             changedFields = setOf("status"),
                                         )

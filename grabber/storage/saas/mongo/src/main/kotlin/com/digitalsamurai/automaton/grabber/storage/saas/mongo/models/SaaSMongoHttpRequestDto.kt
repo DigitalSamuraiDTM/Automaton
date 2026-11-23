@@ -18,7 +18,7 @@ internal data class SaaSMongoHttpRequestDto(
     val type: SaaSMongoHttpRequestTypeDto,
     val description: String?,
     val requestData: SaaSMongoRequestDataDto,
-    val status: SaaSMongoHttpRequestLifecycleStatusDto = SaaSMongoHttpRequestLifecycleStatusDto.ACTIVE,
+    val status: SaaSMongoLifecycleStatusDto = SaaSMongoLifecycleStatusDto.ACTIVE,
 ) : SaaSMongoNodeDto {
     override val nodeType: String = "http_request"
 }

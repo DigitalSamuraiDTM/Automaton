@@ -6,10 +6,9 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberExcep
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.getOrThrow
-import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.Header
-import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.RequestData
 import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
@@ -44,17 +43,17 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
         val dependentRequest = testRequest(
             path = "/dependent",
             description = "Initial dependent request",
-            status = HttpRequestLifecycleStatus.INACTIVE,
+            status = LifecycleStatus.INACTIVE,
         )
         val independentRequest = testRequest(path = "/independent")
         sync(testApi(dependentRequest, independentRequest))
         var storedApi = storedApi()
         assertEquals(
-            HttpRequestLifecycleStatus.ACTIVE,
+            LifecycleStatus.ACTIVE,
             storedApi.storedRequest("/dependent").status,
         )
         assertEquals(
-            HttpRequestLifecycleStatus.ACTIVE,
+            LifecycleStatus.ACTIVE,
             storedApi.storedRequest("/independent").status,
         )
 
@@ -76,12 +75,12 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
         val mockStatusAfterUpdate = document("mock", "mockId", "dependent200")
             .get("status", Document::class.java)
         assertEquals("REQUIRES_VALIDATION", mockStatusAfterUpdate.getString("validation"))
-        assertEquals(AutomatonGrabberMockLifecycleStatus.ACTIVE.name, mockStatusAfterUpdate.getString("lifecycle"))
+        assertEquals(LifecycleStatus.ACTIVE.name, mockStatusAfterUpdate.getString("lifecycle"))
 
         // Удаляем зависимый запрос из спецификации и проверяем его деактивацию
         sync(testApi(independentRequest))
         storedApi = storedApi()
-        assertEquals(HttpRequestLifecycleStatus.INACTIVE, storedApi.storedRequest("/dependent").status)
+        assertEquals(LifecycleStatus.INACTIVE, storedApi.storedRequest("/dependent").status)
         assertEquals(responseId, storedApi.storedRequest("/dependent").responseData.getValue(200).id)
         assertEquals("INACTIVE", document("http_request", "path", "/dependent").getString("status"))
 
@@ -95,7 +94,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
         storedApi = storedApi()
         assertEquals(1, storedApi.servers.size)
         assertEquals(1, storedApi.servers.single().requests.size)
-        assertEquals(HttpRequestLifecycleStatus.INACTIVE, storedApi.storedRequest("/dependent").status)
+        assertEquals(LifecycleStatus.INACTIVE, storedApi.storedRequest("/dependent").status)
         assertEquals(1, documents("http_response").size)
         assertTrue(
             collection.find(
@@ -127,7 +126,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             AddHttpRequest(serverUrl = TEST_SERVER_URL, request = testRequest(path = "/removable")),
             userMeta,
         ).getOrThrow()
-        assertEquals(HttpRequestLifecycleStatus.ACTIVE, addedRequest.status)
+        assertEquals(LifecycleStatus.ACTIVE, addedRequest.status)
         assertEquals(setOf(200, 201), addedRequest.responseData.keys)
         val responseId = checkNotNull(addedRequest.responseData.getValue(200).id)
         assertEquals(2, documents("http_request").size)
@@ -176,14 +175,14 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                         200 to testResponse(description = "Updated response"),
                         202 to testResponse(description = "Accepted response"),
                     ),
-                    status = HttpRequestLifecycleStatus.INACTIVE,
+                    status = LifecycleStatus.INACTIVE,
                 ),
             ),
             userMeta,
         ).getOrThrow()
         assertEquals("/manual", updatedRequest.path)
         assertEquals(HttpRequestType.GET, updatedRequest.type)
-        assertEquals(HttpRequestLifecycleStatus.ACTIVE, updatedRequest.status)
+        assertEquals(LifecycleStatus.ACTIVE, updatedRequest.status)
         assertEquals("Updated manual request", updatedRequest.description)
         assertEquals(listOf(Header(name = "X-Test")), updatedRequest.requestData.headers)
         assertEquals(setOf(200, 202), updatedRequest.responseData.keys)
@@ -215,7 +214,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             ),
             userMeta,
         ).getOrThrow()
-        assertEquals(HttpRequestLifecycleStatus.INACTIVE, deactivatedRequest.status)
+        assertEquals(LifecycleStatus.INACTIVE, deactivatedRequest.status)
         assertEquals(responseId, deactivatedRequest.responseData.getValue(200).id)
         val mockStatusAfterDeactivation = document("mock", "mockId", "manualRequest200")
             .get("status", Document::class.java)

@@ -1,6 +1,6 @@
 package com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses
 
-import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestLifecycleStatus
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 
 /**
  * Действие, разрешённое политикой при удалении HTTP-запроса из спецификации.
@@ -18,7 +18,7 @@ public enum class HttpRequestRemovalAction {
  * @param hasMocks признак наличия моков хотя бы у одного ответа запроса.
  * @return удаление запроса или его деактивация.
  */
-public fun HttpRequestLifecycleStatus.resolveRemovalStatusPolicy(
+public fun LifecycleStatus.resolveRemovalStatusPolicy(
     hasMocks: Boolean,
 ): HttpRequestRemovalAction {
     return if (hasMocks) {

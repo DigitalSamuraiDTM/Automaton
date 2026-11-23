@@ -5,10 +5,9 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDelet
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.getOrThrow
-import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
-import com.digitalsamurai.automaton.grabber.representation.parsedapi.ServerLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.AddServer
@@ -37,7 +36,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
         val addedServer = grabber.servers.addServer(AddServer(url = TEST_SERVER_URL), userMeta).getOrThrow()
         val emptyServerUrl = "http://empty.grabber.test"
         grabber.servers.addServer(AddServer(url = emptyServerUrl), userMeta).getOrThrow()
-        assertEquals(ServerLifecycleStatus.ACTIVE, addedServer.status)
+        assertEquals(LifecycleStatus.ACTIVE, addedServer.status)
         assertEquals(TEST_SERVER_URL, addedServer.name)
         assertTrue(addedServer.requests.isEmpty())
         assertEquals(2, documents("server").size)
@@ -96,10 +95,10 @@ internal class ServerLifecycleTest : MongoTestFixture() {
             DeactivateServer(url = TEST_SERVER_URL),
             userMeta,
         ).getOrThrow()
-        assertEquals(ServerLifecycleStatus.INACTIVE, deactivatedServer.status)
+        assertEquals(LifecycleStatus.INACTIVE, deactivatedServer.status)
 
         val deactivatedRequest = deactivatedServer.requests.filterIsInstance<ParsedApiRequest.Http>().single()
-        assertEquals(HttpRequestLifecycleStatus.INACTIVE, deactivatedRequest.status)
+        assertEquals(LifecycleStatus.INACTIVE, deactivatedRequest.status)
         assertEquals(responseId, deactivatedRequest.responseData.getValue(200).id)
         val requestDocument = document("http_request", "path", "/server-child")
         assertEquals("INACTIVE", requestDocument.getString("status"))
@@ -133,7 +132,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
             userMeta,
         ).getOrThrow()
         val deletedServer = grabber.servers.deleteServer(DeleteServer(url = TEST_SERVER_URL), userMeta).getOrThrow()
-        assertEquals(ServerLifecycleStatus.INACTIVE, deletedServer.status)
+        assertEquals(LifecycleStatus.INACTIVE, deletedServer.status)
         grabber.servers.deleteServer(DeleteServer(url = emptyServerUrl), userMeta).getOrThrow()
         assertTrue(documents("server").isEmpty())
         assertTrue(documents("http_request").isEmpty())

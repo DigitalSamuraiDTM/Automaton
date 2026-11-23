@@ -1,7 +1,7 @@
 package com.digitalsamurai.automaton.grabber.representation.servers.policies.statuses
 
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
-import com.digitalsamurai.automaton.grabber.representation.parsedapi.ServerLifecycleStatus
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 
 /**
  * Применяет политику статусов при деактивации сервера.
@@ -10,5 +10,5 @@ import com.digitalsamurai.automaton.grabber.representation.parsedapi.ServerLifec
  * @return копия сервера со статусом `INACTIVE`.
  */
 public fun AutomatonGrabberParsedApi.Server.applyDeactivateStatusPolicy(): AutomatonGrabberParsedApi.Server {
-    return copy(status = ServerLifecycleStatus.INACTIVE)
+    return copy(status = LifecycleStatus.INACTIVE)
 }

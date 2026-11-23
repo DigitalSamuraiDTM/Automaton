@@ -1,13 +1,13 @@
 package com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses
 
-import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockLifecycleStatus
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
 
 /**
  * Изменения мока, определённые политикой деактивации.
  */
 public data class AutomatonGrabberMockDeactivation(
-    val lifecycle: AutomatonGrabberMockLifecycleStatus,
+    val lifecycle: LifecycleStatus,
 )
 
 /**
@@ -18,6 +18,6 @@ public data class AutomatonGrabberMockDeactivation(
  */
 public fun DeactivateMock.applyDeactivateStatusPolicy(): AutomatonGrabberMockDeactivation {
     return AutomatonGrabberMockDeactivation(
-        lifecycle = AutomatonGrabberMockLifecycleStatus.INACTIVE,
+        lifecycle = LifecycleStatus.INACTIVE,
     )
 }

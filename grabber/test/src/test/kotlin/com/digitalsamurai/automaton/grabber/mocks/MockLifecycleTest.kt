@@ -4,10 +4,10 @@ import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMo
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.getOrThrow
-import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockValidationStatus
 import com.digitalsamurai.automaton.grabber.representation.mocks.MockJsonValue
 import com.digitalsamurai.automaton.grabber.representation.mocks.MockResponseBody
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
@@ -60,7 +60,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             ),
             userMeta,
         ).getOrThrow()
-        assertEquals(AutomatonGrabberMockLifecycleStatus.ACTIVE, addedMock.status.lifecycle)
+        assertEquals(LifecycleStatus.ACTIVE, addedMock.status.lifecycle)
         assertEquals(AutomatonGrabberMockValidationStatus.VALID, addedMock.status.validation)
         assertEquals(1L, addedMock.version)
         assertEquals(1, documents("mock").size)
@@ -134,7 +134,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             ),
             userMeta,
         ).getOrThrow()
-        assertEquals(AutomatonGrabberMockLifecycleStatus.INACTIVE, deactivatedMock.status.lifecycle)
+        assertEquals(LifecycleStatus.INACTIVE, deactivatedMock.status.lifecycle)
         assertEquals(updatedMock.version + 1, deactivatedMock.version)
         val persistedStatus = document("mock", "mockId", addedMock.id)
             .get("status", org.bson.Document::class.java)
@@ -166,7 +166,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             ),
             userMeta,
         ).getOrThrow()
-        assertEquals(AutomatonGrabberMockLifecycleStatus.INACTIVE, updatedInactiveMock.status.lifecycle)
+        assertEquals(LifecycleStatus.INACTIVE, updatedInactiveMock.status.lifecycle)
         assertEquals(AutomatonGrabberMockValidationStatus.VALID, updatedInactiveMock.status.validation)
     }
 }

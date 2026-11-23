@@ -1,21 +1,14 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo.models
 
-import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockStatus
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockValidationStatus
 import kotlinx.serialization.Serializable
 
 @Serializable
 internal data class SaaSMongoMockStatusDto(
-    val lifecycle: SaaSMongoMockLifecycleStatusDto,
+    val lifecycle: SaaSMongoLifecycleStatusDto,
     val validation: SaaSMongoMockValidationStatusDto,
 )
-
-@Serializable
-internal enum class SaaSMongoMockLifecycleStatusDto {
-    ACTIVE,
-    INACTIVE,
-}
 
 @Serializable
 internal enum class SaaSMongoMockValidationStatusDto {
@@ -31,10 +24,7 @@ internal enum class SaaSMongoMockValidationStatusDto {
  */
 internal fun SaaSMongoMockStatusDto.toDomain(): AutomatonGrabberMockStatus {
     return AutomatonGrabberMockStatus(
-        lifecycle = when (lifecycle) {
-            SaaSMongoMockLifecycleStatusDto.ACTIVE -> AutomatonGrabberMockLifecycleStatus.ACTIVE
-            SaaSMongoMockLifecycleStatusDto.INACTIVE -> AutomatonGrabberMockLifecycleStatus.INACTIVE
-        },
+        lifecycle = lifecycle.toDomain(),
         validation = when (validation) {
             SaaSMongoMockValidationStatusDto.VALID -> AutomatonGrabberMockValidationStatus.VALID
             SaaSMongoMockValidationStatusDto.REQUIRES_VALIDATION ->
@@ -59,16 +49,4 @@ internal fun AutomatonGrabberMockStatus.toDto(): SaaSMongoMockStatusDto {
             AutomatonGrabberMockValidationStatus.INVALID -> SaaSMongoMockValidationStatusDto.INVALID
         },
     )
-}
-
-/**
- * Converts a domain lifecycle status into its storage representation.
- *
- * @return serializable lifecycle status DTO.
- */
-internal fun AutomatonGrabberMockLifecycleStatus.toDto(): SaaSMongoMockLifecycleStatusDto {
-    return when (this) {
-        AutomatonGrabberMockLifecycleStatus.ACTIVE -> SaaSMongoMockLifecycleStatusDto.ACTIVE
-        AutomatonGrabberMockLifecycleStatus.INACTIVE -> SaaSMongoMockLifecycleStatusDto.INACTIVE
-    }
 }

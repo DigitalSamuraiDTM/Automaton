@@ -1,9 +1,9 @@
 package com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses
 
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
-import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockLifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockStatus
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockValidationStatus
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 
 /**
  * Применяет политику статусов при добавлении мока.
@@ -14,7 +14,7 @@ import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabbe
 public fun AutomatonGrabberMock.applyAddStatusPolicy(): AutomatonGrabberMock {
     return copy(
         status = AutomatonGrabberMockStatus(
-            lifecycle = AutomatonGrabberMockLifecycleStatus.ACTIVE,
+            lifecycle = LifecycleStatus.ACTIVE,
             validation = AutomatonGrabberMockValidationStatus.VALID,
         ),
     )

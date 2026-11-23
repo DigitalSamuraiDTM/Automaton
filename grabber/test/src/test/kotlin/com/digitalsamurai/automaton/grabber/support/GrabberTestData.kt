@@ -6,7 +6,7 @@ import com.digitalsamurai.automaton.grabber.representation.mocks.MockResponseDat
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.Body
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.Header
-import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestLifecycleStatus
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.JsonSchema
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
@@ -81,7 +81,7 @@ internal fun testRequest(
     pathParameters: PathSchema = PathSchema(),
     requestData: RequestData = RequestData(),
     responses: Map<Int, ResponseData> = mapOf(200 to testResponse()),
-    status: HttpRequestLifecycleStatus = HttpRequestLifecycleStatus.ACTIVE,
+    status: LifecycleStatus = LifecycleStatus.ACTIVE,
 ): ParsedApiRequest.Http {
     return ParsedApiRequest.Http(
         path = path,
