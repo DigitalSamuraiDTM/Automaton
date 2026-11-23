@@ -1,8 +1,9 @@
 package com.digitalsamurai.automaton.grabber.servers
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.TeamAccessDenied
+import com.digitalsamurai.automaton.grabber.representation.exception.common.UserActorRequired
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DuplicateServerException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.ServerHasRequestsException
 import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
@@ -44,7 +45,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
         // Проверяем уникальность URL и запрет добавления сервера интеграцией
         val duplicate = grabber.servers.addServer(AddServer(url = TEST_SERVER_URL), userMeta)
         assertInstanceOf(
-            AutomatonGrabberAddServerException.DuplicateServer::class.java,
+            DuplicateServerException::class.java,
             duplicate.exceptionOrNull(),
         )
         val integrationAddition = grabber.servers.addServer(
@@ -52,7 +53,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
             integrationMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberException.UserActorRequired::class.java,
+            UserActorRequired::class.java,
             integrationAddition.exceptionOrNull(),
         )
 
@@ -77,7 +78,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
         val versionsBeforeRejectedDeletion = documentVersions()
         val rejectedDeletion = grabber.servers.deleteServer(DeleteServer(url = TEST_SERVER_URL), userMeta)
         assertInstanceOf(
-            AutomatonGrabberDeleteServerException.HasRequests::class.java,
+            ServerHasRequestsException::class.java,
             rejectedDeletion.exceptionOrNull(),
         )
         assertEquals(versionsBeforeRejectedDeletion, documentVersions())
@@ -86,7 +87,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
             userMeta.copy(teamId = "${teamId}_foreign"),
         )
         assertInstanceOf(
-            AutomatonGrabberException.TeamAccessDenied::class.java,
+            TeamAccessDenied::class.java,
             foreignDeactivation.exceptionOrNull(),
         )
 

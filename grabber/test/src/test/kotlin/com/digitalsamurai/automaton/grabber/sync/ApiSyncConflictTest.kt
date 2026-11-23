@@ -1,6 +1,6 @@
 package com.digitalsamurai.automaton.grabber.sync
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
 import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSActorMeta
@@ -33,7 +33,7 @@ internal class ApiSyncConflictTest : MongoTestFixture() {
         )
 
         // Проверяем типизированный конфликт и отсутствие частичной записи
-        assertInstanceOf(AutomatonGrabberSyncException.Conflict::class.java, conflict.exceptionOrNull())
+        assertInstanceOf(SyncConflictException::class.java, conflict.exceptionOrNull())
         assertEquals(versionsBeforeConflict, documentVersions())
         assertEquals(1, documents("server").size)
         assertEquals(1, documents("http_request").size)

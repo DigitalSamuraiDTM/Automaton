@@ -1,8 +1,11 @@
 package com.digitalsamurai.automaton.grabber
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncStorageException
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
@@ -21,13 +24,13 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
      * @return applied changes or a typed synchronization error.
      */
     @Throws(
-        AutomatonGrabberSyncException.Conflict::class,
-        AutomatonGrabberSyncException.Storage::class,
+        SyncConflictException::class,
+        SyncStorageException::class,
     )
     public suspend fun sync(
         request: SyncApi,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException> {
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, SyncException> {
         return storage.syncApi(request = request, meta = meta)
     }
 
@@ -37,10 +40,10 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
      * @param meta metadata required by the storage.
      * @return stored API representation or a typed read error.
      */
-    @Throws(AutomatonGrabberGetApiException.Storage::class)
+    @Throws(GetApiStorageException::class)
     public suspend fun getApi(
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, AutomatonGrabberGetApiException> {
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, GetApiException> {
         return storage.getApi(meta)
     }
 

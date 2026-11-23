@@ -1,25 +1,46 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerManagedByIntegration
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.TeamAccessDenied
+import com.digitalsamurai.automaton.grabber.representation.exception.common.UserActorRequired
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.AddMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DeactivateMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DeleteMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DuplicateMockIdException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.UpdateMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.AddHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.DeactivateHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.DeleteHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.DuplicateHttpRequestException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.HttpRequestHasMocksException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.ResponseHasMocksException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.UpdateHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.AddServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DeactivateServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DeleteServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DuplicateServerException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.ServerHasRequestsException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
-import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyAddStatusPolicy
-import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyDeactivateStatusPolicy
-import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyRequestChangeStatusPolicy
-import com.digitalsamurai.automaton.grabber.representation.mocks.policies.statuses.applyUpdateStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.mocks.applyAddStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.mocks.applyDeactivateStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.mocks.applyRequestChangeStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.mocks.applyUpdateStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeChange
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberNodeKey
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
@@ -40,13 +61,13 @@ import com.digitalsamurai.automaton.grabber.representation.request.DeleteServer
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateHttpRequest
 import com.digitalsamurai.automaton.grabber.representation.request.UpdateMock
-import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.HttpRequestRemovalAction
-import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.applyAddStatusPolicy
-import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.applyDeactivateStatusPolicy as applyHttpRequestDeactivateStatusPolicy
-import com.digitalsamurai.automaton.grabber.representation.requests.policies.statuses.resolveRemovalStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.requests.HttpRequestRemovalAction
+import com.digitalsamurai.automaton.grabber.representation.policies.requests.applyAddStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.requests.applyDeactivateStatusPolicy as applyHttpRequestDeactivateStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.requests.resolveRemovalStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.runCatching
-import com.digitalsamurai.automaton.grabber.representation.servers.policies.statuses.applyAddStatusPolicy as applyServerAddStatusPolicy
-import com.digitalsamurai.automaton.grabber.representation.servers.policies.statuses.applyDeactivateStatusPolicy as applyServerDeactivateStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.servers.applyAddStatusPolicy as applyServerAddStatusPolicy
+import com.digitalsamurai.automaton.grabber.representation.policies.servers.applyDeactivateStatusPolicy as applyServerDeactivateStatusPolicy
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.ext.SaaSMongoStorageExt
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.models.SaaSActorDto
@@ -148,8 +169,8 @@ internal class SaaSMongoStorage(
      */
     override suspend fun getApi(
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, AutomatonGrabberGetApiException> {
-        return runCatching(errorMapper = { AutomatonGrabberGetApiException.Storage(it) }) {
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, GetApiException> {
+        return runCatching(errorMapper = { GetApiStorageException(it) }) {
             val documents = collection.documents(meta.teamId)
             toParsedApi(documents)
         }
@@ -199,11 +220,11 @@ internal class SaaSMongoStorage(
     override suspend fun syncApi(
         request: SyncApi,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException> {
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, SyncException> {
         return runCatching(
             errorMapper = { exception ->
-                exception as? AutomatonGrabberSyncException
-                    ?: AutomatonGrabberSyncException.Storage(exception)
+                exception as? SyncException
+                    ?: SyncStorageException(exception)
             },
         ) {
             val currentDocuments = collection.documents(meta.teamId)
@@ -239,11 +260,11 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberAddServerException.Storage(exception)
+                    ?: AddServerStorageException(exception)
             },
         ) {
             if (meta.actor !is SaaSActorMeta.User) {
-                throw AutomatonGrabberException.UserActorRequired(request.url)
+                throw UserActorRequired(request.url)
             }
             val addedServer = AutomatonGrabberParsedApi.Server(
                 name = request.url,
@@ -260,7 +281,7 @@ internal class SaaSMongoStorage(
             try {
                 collection.insertOne(document)
             } catch (exception: MongoWriteException) {
-                throw AutomatonGrabberAddServerException.DuplicateServer(request.url, exception)
+                throw DuplicateServerException(request.url, exception)
             }
             addedServer
         }
@@ -280,7 +301,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberDeleteServerException.Storage(exception)
+                    ?: DeleteServerStorageException(exception)
             },
         ) {
             val serverDocument = manuallyManagedServer(request.url, meta)
@@ -288,7 +309,7 @@ internal class SaaSMongoStorage(
             val hasRequests = documents.filterIsInstance<SaaSMongoHttpRequestDto>()
                 .any { it.serverId == serverDocument.id }
             if (hasRequests) {
-                throw AutomatonGrabberDeleteServerException.HasRequests(request.url)
+                throw ServerHasRequestsException(request.url)
             }
             client.withTransaction { session ->
                 collection.deleteByVersion(
@@ -296,7 +317,7 @@ internal class SaaSMongoStorage(
                     id = serverDocument.id,
                     expectedVersion = serverDocument.metadata.version,
                 ) {
-                    throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                    throw ServerConcurrentModification(request.url)
                 }
             }
             AutomatonGrabberParsedApi.Server(
@@ -323,7 +344,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberDeactivateServerException.Storage(exception)
+                    ?: DeactivateServerStorageException(exception)
             },
         ) {
             val serverDocument = manuallyManagedServer(request.url, meta)
@@ -377,7 +398,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = serverDocument.metadata.version,
                             document = updatedServerDocument.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                            throw ServerConcurrentModification(request.url)
                         }
                     }
                     updatedRequests.forEach { requestDocument ->
@@ -387,7 +408,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = requestDocument.metadata.version,
                             document = requestDocument.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                            throw ServerConcurrentModification(request.url)
                         }
                     }
                     responses.forEach { response ->
@@ -397,7 +418,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = response.metadata.version,
                             document = response.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                            throw ServerConcurrentModification(request.url)
                         }
                     }
                     updatedMocks.forEach { mock ->
@@ -407,7 +428,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = mock.metadata.version,
                             document = mock.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberException.ServerConcurrentModification(request.url)
+                            throw ServerConcurrentModification(request.url)
                         }
                     }
                 }
@@ -435,7 +456,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberAddHttpRequestException.Storage(exception)
+                    ?: AddHttpRequestStorageException(exception)
             },
         ) {
             val serverDocument = manuallyManagedServer(request.serverUrl, meta)
@@ -452,11 +473,11 @@ internal class SaaSMongoStorage(
                     expectedVersion = serverDocument.metadata.version,
                     document = serverDocument.withUpdatedMetadata(meta, Instant.now()),
                 ) {
-                    throw AutomatonGrabberException.ServerConcurrentModification(request.serverUrl)
+                    throw ServerConcurrentModification(request.serverUrl)
                 }
                 documents.forEach { document ->
                     collection.insertOneOr(session, document) { exception ->
-                        throw AutomatonGrabberAddHttpRequestException.DuplicateRequest(
+                        throw DuplicateHttpRequestException(
                             serverUrl = request.serverUrl,
                             path = addedRequest.path,
                             type = addedRequest.type,
@@ -485,7 +506,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberUpdateHttpRequestException.Storage(exception)
+                    ?: UpdateHttpRequestStorageException(exception)
             },
         ) {
             val serverDocument = manuallyManagedServer(request.serverUrl, meta)
@@ -533,7 +554,7 @@ internal class SaaSMongoStorage(
             val dependentMock = mocks.firstOrNull { it.responseId in removedResponseIds }
             if (dependentMock != null) {
                 val statusCode = removedResponses.first { it.id == dependentMock.responseId }.statusCode
-                throw AutomatonGrabberUpdateHttpRequestException.ResponseHasMocks(
+                throw ResponseHasMocksException(
                     serverUrl = request.serverUrl,
                     path = request.path,
                     type = request.type,
@@ -559,7 +580,7 @@ internal class SaaSMongoStorage(
                     expectedVersion = requestDocument.metadata.version,
                     document = updatedRequestDocument.withUpdatedMetadata(meta, timestamp),
                 ) {
-                    throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                    throw HttpRequestConcurrentModification(
                         serverUrl = request.serverUrl,
                         path = request.path,
                         type = request.type,
@@ -573,7 +594,7 @@ internal class SaaSMongoStorage(
                         expectedVersion = currentResponse.metadata.version,
                         document = updatedResponse.withUpdatedMetadata(meta, timestamp),
                     ) {
-                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                        throw HttpRequestConcurrentModification(
                             serverUrl = request.serverUrl,
                             path = request.path,
                             type = request.type,
@@ -582,7 +603,7 @@ internal class SaaSMongoStorage(
                 }
                 newResponses.forEach { response ->
                     collection.insertOneOr(session, response) {
-                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                        throw HttpRequestConcurrentModification(
                             serverUrl = request.serverUrl,
                             path = request.path,
                             type = request.type,
@@ -595,7 +616,7 @@ internal class SaaSMongoStorage(
                         id = response.id,
                         expectedVersion = response.metadata.version,
                     ) {
-                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                        throw HttpRequestConcurrentModification(
                             serverUrl = request.serverUrl,
                             path = request.path,
                             type = request.type,
@@ -609,7 +630,7 @@ internal class SaaSMongoStorage(
                         expectedVersion = mock.metadata.version,
                         document = mock.withUpdatedMetadata(meta, timestamp),
                     ) {
-                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                        throw HttpRequestConcurrentModification(
                             serverUrl = request.serverUrl,
                             path = request.path,
                             type = request.type,
@@ -635,7 +656,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberDeleteHttpRequestException.Storage(exception)
+                    ?: DeleteHttpRequestStorageException(exception)
             },
         ) {
             val serverDocument = manuallyManagedServer(request.serverUrl, meta)
@@ -653,7 +674,7 @@ internal class SaaSMongoStorage(
             val hasMocks = documents.filterIsInstance<SaaSMongoMockDto>()
                 .any { it.responseId in responseIds }
             if (hasMocks) {
-                throw AutomatonGrabberDeleteHttpRequestException.HasMocks(
+                throw HttpRequestHasMocksException(
                     serverUrl = request.serverUrl,
                     path = request.path,
                     type = request.type,
@@ -667,7 +688,7 @@ internal class SaaSMongoStorage(
                     expectedVersion = serverDocument.metadata.version,
                     document = serverDocument.withUpdatedMetadata(meta, Instant.now()),
                 ) {
-                    throw AutomatonGrabberException.ServerConcurrentModification(request.serverUrl)
+                    throw ServerConcurrentModification(request.serverUrl)
                 }
                 responses.forEach { response ->
                     collection.deleteByVersion(
@@ -675,7 +696,7 @@ internal class SaaSMongoStorage(
                         id = response.id,
                         expectedVersion = response.metadata.version,
                     ) {
-                        throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                        throw HttpRequestConcurrentModification(
                             serverUrl = request.serverUrl,
                             path = request.path,
                             type = request.type,
@@ -687,7 +708,7 @@ internal class SaaSMongoStorage(
                     id = requestDocument.id,
                     expectedVersion = requestDocument.metadata.version,
                 ) {
-                    throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                    throw HttpRequestConcurrentModification(
                         serverUrl = request.serverUrl,
                         path = request.path,
                         type = request.type,
@@ -712,7 +733,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberDeactivateHttpRequestException.Storage(exception)
+                    ?: DeactivateHttpRequestStorageException(exception)
             },
         ) {
             val serverDocument = manuallyManagedServer(request.serverUrl, meta)
@@ -756,7 +777,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = requestDocument.metadata.version,
                             document = updatedRequestDocument.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                            throw HttpRequestConcurrentModification(
                                 serverUrl = request.serverUrl,
                                 path = request.path,
                                 type = request.type,
@@ -770,7 +791,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = response.metadata.version,
                             document = response.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                            throw HttpRequestConcurrentModification(
                                 serverUrl = request.serverUrl,
                                 path = request.path,
                                 type = request.type,
@@ -784,7 +805,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = mock.metadata.version,
                             document = mock.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberException.HttpRequestConcurrentModification(
+                            throw HttpRequestConcurrentModification(
                                 serverUrl = request.serverUrl,
                                 path = request.path,
                                 type = request.type,
@@ -810,7 +831,7 @@ internal class SaaSMongoStorage(
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
         return runCatching(
             errorMapper = { exception ->
-                exception as? AutomatonGrabberException ?: AutomatonGrabberAddMockException.Storage(exception)
+                exception as? AutomatonGrabberException ?: AddMockStorageException(exception)
             },
         ) {
             val mock = AutomatonGrabberMock(
@@ -847,7 +868,7 @@ internal class SaaSMongoStorage(
                     expectedVersion = responseDocument.metadata.version,
                     document = responseDocument.withUpdatedMetadata(meta, Instant.now()),
                 ) {
-                    throw AutomatonGrabberException.ResponseConcurrentModification(
+                    throw ResponseConcurrentModification(
                         mockId = mock.id,
                         responseId = mock.responseId,
                     )
@@ -855,7 +876,7 @@ internal class SaaSMongoStorage(
                 try {
                     collection.insertOne(session, document)
                 } catch (exception: MongoWriteException) {
-                    throw AutomatonGrabberAddMockException.DuplicateId(mock.id, exception)
+                    throw DuplicateMockIdException(mock.id, exception)
                 }
             }
             addedMock
@@ -876,7 +897,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberUpdateMockException.Storage(exception)
+                    ?: UpdateMockStorageException(exception)
             },
         ) {
             val responseId = objectId(responseId = request.responseId, mockId = request.mockId)
@@ -915,7 +936,7 @@ internal class SaaSMongoStorage(
                     expectedVersion = responseDocument.metadata.version,
                     document = responseDocument.withUpdatedMetadata(meta, timestamp),
                 ) {
-                    throw AutomatonGrabberException.ResponseConcurrentModification(
+                    throw ResponseConcurrentModification(
                         mockId = request.mockId,
                         responseId = request.responseId,
                     )
@@ -926,7 +947,7 @@ internal class SaaSMongoStorage(
                     expectedVersion = request.version,
                     document = updatedDocument.withUpdatedMetadata(meta, timestamp),
                 ) {
-                    throw AutomatonGrabberException.MockConcurrentModification(
+                    throw MockConcurrentModification(
                         mockId = request.mockId,
                         responseId = request.responseId,
                     )
@@ -950,7 +971,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberDeactivateMockException.Storage(exception)
+                    ?: DeactivateMockStorageException(exception)
             },
         ) {
             val responseId = objectId(responseId = request.responseId, mockId = request.mockId)
@@ -974,7 +995,7 @@ internal class SaaSMongoStorage(
             ) as? SaaSMongoMockDto
             if (deactivatedDocument == null) {
                 collection.mock(teamId = meta.teamId, mockId = request.mockId, responseId = responseId)
-                throw AutomatonGrabberException.MockConcurrentModification(
+                throw MockConcurrentModification(
                     mockId = request.mockId,
                     responseId = request.responseId,
                 )
@@ -997,7 +1018,7 @@ internal class SaaSMongoStorage(
         return runCatching(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
-                    ?: AutomatonGrabberDeleteMockException.Storage(exception)
+                    ?: DeleteMockStorageException(exception)
             },
         ) {
             val responseId = objectId(responseId = request.responseId, mockId = request.mockId)
@@ -1012,7 +1033,7 @@ internal class SaaSMongoStorage(
             ) as? SaaSMongoMockDto
             if (deletedDocument == null) {
                 collection.mock(teamId = meta.teamId, mockId = request.mockId, responseId = responseId)
-                throw AutomatonGrabberException.MockConcurrentModification(
+                throw MockConcurrentModification(
                     mockId = request.mockId,
                     responseId = request.responseId,
                 )
@@ -1045,7 +1066,7 @@ internal class SaaSMongoStorage(
                         expectedVersion = operation.expectedVersion,
                         document = operation.document.withUpdatedMetadata(meta, timestamp),
                     ) {
-                        throw AutomatonGrabberSyncException.Conflict(
+                        throw SyncConflictException(
                             node = operation.node,
                             expectedVersion = operation.expectedVersion,
                             reason = "Node was changed or deleted concurrently",
@@ -1059,7 +1080,7 @@ internal class SaaSMongoStorage(
                             expectedVersion = document.metadata.version,
                             document = document.withUpdatedMetadata(meta, timestamp),
                         ) {
-                            throw AutomatonGrabberSyncException.Conflict(
+                            throw SyncConflictException(
                                 node = operation.node,
                                 expectedVersion = document.metadata.version,
                                 reason = "Mock was changed or deleted concurrently",
@@ -1071,7 +1092,7 @@ internal class SaaSMongoStorage(
                         id = operation.id,
                         expectedVersion = operation.expectedVersion,
                     ) {
-                        throw AutomatonGrabberSyncException.Conflict(
+                        throw SyncConflictException(
                             node = operation.node,
                             expectedVersion = operation.expectedVersion,
                             reason = "Node was changed or deleted concurrently",
@@ -1079,7 +1100,7 @@ internal class SaaSMongoStorage(
                     }
                 }
             } catch (exception: MongoWriteException) {
-                throw AutomatonGrabberSyncException.Conflict(
+                throw SyncConflictException(
                     node = operation.node,
                     expectedVersion = operation.expectedVersion,
                     reason = exception.message,
@@ -1526,12 +1547,12 @@ internal class SaaSMongoStorage(
         val serverDocuments = collection.servers(serverUrl)
         // TODO разрешать смежным командам только после появления отдельной политики сервера.
         val serverDocument = serverDocuments.firstOrNull { it.metadata.teamId == meta.teamId }
-            ?: throw AutomatonGrabberException.TeamAccessDenied(serverUrl)
+            ?: throw TeamAccessDenied(serverUrl)
         if (meta.actor !is SaaSActorMeta.User) {
-            throw AutomatonGrabberException.UserActorRequired(serverUrl)
+            throw UserActorRequired(serverUrl)
         }
         if (serverDocument.metadata.management !is SaaSManagementMetaDto.ManualDto) {
-            throw AutomatonGrabberException.ServerManagedByIntegration(serverUrl)
+            throw ServerManagedByIntegration(serverUrl)
         }
         return serverDocument
     }
@@ -1557,7 +1578,7 @@ internal class SaaSMongoStorage(
             .firstOrNull { document ->
                 document.serverId == serverId && document.path == path && document.type == type.toDto()
             }
-            ?: throw AutomatonGrabberException.HttpRequestNotFound(serverUrl, path, type)
+            ?: throw HttpRequestNotFound(serverUrl, path, type)
     }
 
     /**

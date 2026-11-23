@@ -1,10 +1,17 @@
 package com.digitalsamurai.automaton.grabber
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerManagedByIntegration
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.TeamAccessDenied
+import com.digitalsamurai.automaton.grabber.representation.exception.common.UserActorRequired
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.AddServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DeactivateServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DeleteServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DuplicateServerException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.ServerHasRequestsException
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.request.AddServer
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateServer
@@ -24,9 +31,9 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
      * @return added server or a typed uniqueness, actor or storage error.
      */
     @Throws(
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberAddServerException.DuplicateServer::class,
-        AutomatonGrabberAddServerException.Storage::class,
+        UserActorRequired::class,
+        DuplicateServerException::class,
+        AddServerStorageException::class,
     )
     public suspend fun addServer(
         request: AddServer,
@@ -43,13 +50,13 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
      * @return deleted server or a typed dependency, access, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberDeleteServerException.HasRequests::class,
-        AutomatonGrabberException.ServerConcurrentModification::class,
-        AutomatonGrabberDeleteServerException.Storage::class,
+        ServerNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        ServerHasRequestsException::class,
+        ServerConcurrentModification::class,
+        DeleteServerStorageException::class,
     )
     public suspend fun deleteServer(
         request: DeleteServer,
@@ -66,12 +73,12 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
      * @return inactive server tree or a typed access, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberException.ServerConcurrentModification::class,
-        AutomatonGrabberDeactivateServerException.Storage::class,
+        ServerNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        ServerConcurrentModification::class,
+        DeactivateServerStorageException::class,
     )
     public suspend fun deactivateServer(
         request: DeactivateServer,

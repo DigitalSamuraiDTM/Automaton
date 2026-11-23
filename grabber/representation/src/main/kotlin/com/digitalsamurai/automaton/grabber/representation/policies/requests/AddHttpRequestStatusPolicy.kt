@@ -1,0 +1,14 @@
+package com.digitalsamurai.automaton.grabber.representation.policies.requests
+
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
+
+/**
+ * Применяет политику статусов при добавлении HTTP-запроса.
+ * Новый запрос всегда получает жизненный статус `ACTIVE`.
+ *
+ * @return копия HTTP-запроса со статусом `ACTIVE`.
+ */
+public fun ParsedApiRequest.Http.applyAddStatusPolicy(): ParsedApiRequest.Http {
+    return copy(status = LifecycleStatus.ACTIVE)
+}

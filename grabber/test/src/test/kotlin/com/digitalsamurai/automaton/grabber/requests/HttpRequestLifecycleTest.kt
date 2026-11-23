@@ -1,9 +1,11 @@
 package com.digitalsamurai.automaton.grabber.requests
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateHttpRequestException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerManagedByIntegration
+import com.digitalsamurai.automaton.grabber.representation.exception.common.TeamAccessDenied
+import com.digitalsamurai.automaton.grabber.representation.exception.common.UserActorRequired
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.DuplicateHttpRequestException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.HttpRequestHasMocksException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.ResponseHasMocksException
 import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.Header
@@ -155,7 +157,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             userMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberUpdateHttpRequestException.ResponseHasMocks::class.java,
+            ResponseHasMocksException::class.java,
             rejectedUpdate.exceptionOrNull(),
         )
         assertEquals(versionsBeforeRejectedUpdate, documentVersions())
@@ -203,7 +205,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             userMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberDeleteHttpRequestException.HasMocks::class.java,
+            HttpRequestHasMocksException::class.java,
             rejectedDeletion.exceptionOrNull(),
         )
         val deactivatedRequest = grabber.request.deactivateHttpRequest(
@@ -280,7 +282,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             userMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberAddHttpRequestException.DuplicateRequest::class.java,
+            DuplicateHttpRequestException::class.java,
             duplicate.exceptionOrNull(),
         )
         assertEquals(versionsBeforeDuplicate, documentVersions())
@@ -322,7 +324,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             ),
         )
         foreignResults.forEach { result ->
-            assertInstanceOf(AutomatonGrabberException.TeamAccessDenied::class.java, result.exceptionOrNull())
+            assertInstanceOf(TeamAccessDenied::class.java, result.exceptionOrNull())
         }
         assertEquals(versionsBeforeDuplicate, documentVersions())
 
@@ -336,7 +338,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             integrationActorMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberException.UserActorRequired::class.java,
+            UserActorRequired::class.java,
             integrationActorResult.exceptionOrNull(),
         )
         val integrationServerUrl = "http://integration.grabber.test"
@@ -346,7 +348,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             userMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberException.ServerManagedByIntegration::class.java,
+            ServerManagedByIntegration::class.java,
             managedServerResult.exceptionOrNull(),
         )
         assertEquals(2, documents("http_request").size)

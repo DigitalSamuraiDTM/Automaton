@@ -1,0 +1,14 @@
+package com.digitalsamurai.automaton.grabber.representation.policies.servers
+
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
+
+/**
+ * Применяет политику статусов при добавлении сервера.
+ * Новый сервер всегда получает жизненный статус `ACTIVE`.
+ *
+ * @return копия сервера со статусом `ACTIVE`.
+ */
+public fun AutomatonGrabberParsedApi.Server.applyAddStatusPolicy(): AutomatonGrabberParsedApi.Server {
+    return copy(status = LifecycleStatus.ACTIVE)
+}

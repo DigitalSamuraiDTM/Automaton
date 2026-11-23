@@ -1,10 +1,11 @@
 package com.digitalsamurai.automaton.grabber.frontend.openapi.file
 
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.openapi.InvalidDocumentException
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
+import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
 import io.swagger.parser.OpenAPIParser
@@ -29,7 +30,7 @@ public class OpenApiFileFrontend<M : AutomatonGrabberStorageMeta>(
         meta: M,
     ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberException> {
         val requestResult = runCatching(
-            errorMapper = { AutomatonGrabberOpenApiException.InvalidDocument(it) },
+            errorMapper = { InvalidDocumentException(it) },
         ) {
             parsedApiMapper.getParsedApi(parse(input.file))
         }

@@ -1,0 +1,14 @@
+package com.digitalsamurai.automaton.grabber.representation.policies.servers
+
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
+import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
+
+/**
+ * Применяет политику статусов при деактивации сервера.
+ * Сервер переводится в `INACTIVE`; его имя, URL и запросы сохраняются.
+ *
+ * @return копия сервера со статусом `INACTIVE`.
+ */
+public fun AutomatonGrabberParsedApi.Server.applyDeactivateStatusPolicy(): AutomatonGrabberParsedApi.Server {
+    return copy(status = LifecycleStatus.INACTIVE)
+}

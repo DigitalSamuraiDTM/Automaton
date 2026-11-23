@@ -1,11 +1,18 @@
 package com.digitalsamurai.automaton.grabber
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.AddMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DeactivateMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DeleteMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DuplicateMockIdException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.MockUsedInTestsException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.UpdateMockStorageException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.request.AddMock
 import com.digitalsamurai.automaton.grabber.representation.request.DeactivateMock
@@ -26,11 +33,11 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      * @return added mock or a typed addition error.
      */
     @Throws(
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.InvalidResponse::class,
-        AutomatonGrabberAddMockException.DuplicateId::class,
-        AutomatonGrabberException.ResponseConcurrentModification::class,
-        AutomatonGrabberAddMockException.Storage::class,
+        ResponseNotFound::class,
+        InvalidResponse::class,
+        DuplicateMockIdException::class,
+        ResponseConcurrentModification::class,
+        AddMockStorageException::class,
     )
     public suspend fun addMock(
         request: AddMock,
@@ -47,12 +54,12 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      * @return updated mock or a typed validation, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.MockNotFound::class,
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.InvalidResponse::class,
-        AutomatonGrabberException.MockConcurrentModification::class,
-        AutomatonGrabberException.ResponseConcurrentModification::class,
-        AutomatonGrabberUpdateMockException.Storage::class,
+        MockNotFound::class,
+        ResponseNotFound::class,
+        InvalidResponse::class,
+        MockConcurrentModification::class,
+        ResponseConcurrentModification::class,
+        UpdateMockStorageException::class,
     )
     public suspend fun updateMock(
         request: UpdateMock,
@@ -69,10 +76,10 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      * @return deactivated mock or a typed lookup, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.MockNotFound::class,
-        AutomatonGrabberException.MockConcurrentModification::class,
-        AutomatonGrabberDeactivateMockException.Storage::class,
+        ResponseNotFound::class,
+        MockNotFound::class,
+        MockConcurrentModification::class,
+        DeactivateMockStorageException::class,
     )
     public suspend fun deactivateMock(
         request: DeactivateMock,
@@ -90,11 +97,11 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      * @return deleted mock or a typed dependency, lookup, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberDeleteMockException.UsedInTests::class,
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.MockNotFound::class,
-        AutomatonGrabberException.MockConcurrentModification::class,
-        AutomatonGrabberDeleteMockException.Storage::class,
+        MockUsedInTestsException::class,
+        ResponseNotFound::class,
+        MockNotFound::class,
+        MockConcurrentModification::class,
+        DeleteMockStorageException::class,
     )
     public suspend fun deleteMock(
         request: DeleteMock,
@@ -102,7 +109,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
     ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
         if (hasCreatorTestDependencies(request.mockId)) {
             return AutomatonGrabberResult.Failure(
-                AutomatonGrabberDeleteMockException.UsedInTests(request.mockId),
+                MockUsedInTestsException(request.mockId),
             )
         }
         return storage.deleteMock(request = request, meta = meta)

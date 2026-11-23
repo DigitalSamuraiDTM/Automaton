@@ -1,5 +1,6 @@
 package com.digitalsamurai.automaton.grabber.representation
 
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
 import java.util.concurrent.CancellationException
 
 public sealed interface AutomatonGrabberResult<out T, out E : AutomatonGrabberException> {

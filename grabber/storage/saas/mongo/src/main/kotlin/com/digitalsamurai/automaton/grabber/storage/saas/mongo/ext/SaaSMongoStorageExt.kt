@@ -1,6 +1,9 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo.ext
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerNotFound
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.mocks.validateAgainst
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
@@ -32,13 +35,13 @@ internal interface SaaSMongoStorageExt {
      * @param responseId source hexadecimal response identifier.
      * @param mockId identifier of the mock requesting the response.
      * @return parsed ObjectId.
-     * @throws AutomatonGrabberException.ResponseNotFound when the identifier is invalid.
+     * @throws ResponseNotFound when the identifier is invalid.
      */
     fun objectId(responseId: String, mockId: String): ObjectId {
         return try {
             ObjectId(responseId)
         } catch (_: IllegalArgumentException) {
-            throw AutomatonGrabberException.ResponseNotFound(
+            throw ResponseNotFound(
                 mockId = mockId,
                 responseId = responseId,
                 details = listOf("Response identifier is invalid"),
@@ -61,7 +64,7 @@ internal interface SaaSMongoStorageExt {
      *
      * @param url server URL business key.
      * @return non-empty list of matching servers across teams.
-     * @throws AutomatonGrabberException.ServerNotFound when no server has the requested URL.
+     * @throws ServerNotFound when no server has the requested URL.
      */
     suspend fun MongoCollection<SaaSMongoNodeDto>.servers(url: String): List<SaaSMongoServerDto> {
         val documents = find(
@@ -71,7 +74,7 @@ internal interface SaaSMongoStorageExt {
             ),
         ).toList().filterIsInstance<SaaSMongoServerDto>()
         if (documents.isEmpty()) {
-            throw AutomatonGrabberException.ServerNotFound(url)
+            throw ServerNotFound(url)
         }
         return documents
     }
@@ -83,7 +86,7 @@ internal interface SaaSMongoStorageExt {
      * @param responseId parent response identifier.
      * @param mockId public mock identifier.
      * @return stored mock DTO.
-     * @throws AutomatonGrabberException.MockNotFound when the mock is absent.
+     * @throws MockNotFound when the mock is absent.
      */
     suspend fun MongoCollection<SaaSMongoNodeDto>.mock(
         teamId: String,
@@ -98,7 +101,7 @@ internal interface SaaSMongoStorageExt {
                 Filters.eq("responseId", responseId),
             ),
         ).toList().firstOrNull() as? SaaSMongoMockDto
-            ?: throw AutomatonGrabberException.MockNotFound(mockId, responseId.toHexString())
+            ?: throw MockNotFound(mockId, responseId.toHexString())
     }
 
     /**
@@ -108,7 +111,7 @@ internal interface SaaSMongoStorageExt {
      * @param teamId team identifier.
      * @param mockId identifier of the mock requesting the response.
      * @return stored response DTO.
-     * @throws AutomatonGrabberException.ResponseNotFound when the response is absent.
+     * @throws ResponseNotFound when the response is absent.
      */
     suspend fun MongoCollection<SaaSMongoNodeDto>.response(
         responseId: ObjectId,
@@ -122,7 +125,7 @@ internal interface SaaSMongoStorageExt {
                 Filters.eq("nodeType", RESPONSE_NODE),
             ),
         ).toList().firstOrNull() as? SaaSMongoHttpResponseDto
-            ?: throw AutomatonGrabberException.ResponseNotFound(
+            ?: throw ResponseNotFound(
                 mockId = mockId,
                 responseId = responseId.toHexString(),
                 details = listOf("Response is not present in the current API"),
@@ -170,12 +173,12 @@ internal interface SaaSMongoStorageExt {
      *
      * @param responseData current response schema.
      * @return Unit when the mock is valid.
-     * @throws AutomatonGrabberException.InvalidResponse when validation fails.
+     * @throws InvalidResponse when validation fails.
      */
     fun AutomatonGrabberMock.ensureValidResponse(responseData: ResponseData) {
         val validationErrors = validateAgainst(responseData)
         if (validationErrors.isNotEmpty()) {
-            throw AutomatonGrabberException.InvalidResponse(
+            throw InvalidResponse(
                 mockId = id,
                 responseId = responseId,
                 details = validationErrors,

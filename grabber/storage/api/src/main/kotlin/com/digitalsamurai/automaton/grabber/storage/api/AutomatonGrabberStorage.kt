@@ -1,20 +1,41 @@
 package com.digitalsamurai.automaton.grabber.storage.api
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeactivateServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberDeleteServerException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberGetApiException
 import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberSyncException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateHttpRequestException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberUpdateMockException
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncException
+import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerManagedByIntegration
+import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerNotFound
+import com.digitalsamurai.automaton.grabber.representation.exception.common.TeamAccessDenied
+import com.digitalsamurai.automaton.grabber.representation.exception.common.UserActorRequired
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.AddMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DeactivateMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DeleteMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DuplicateMockIdException
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.UpdateMockStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.AddHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.DeactivateHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.DeleteHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.DuplicateHttpRequestException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.HttpRequestHasMocksException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.ResponseHasMocksException
+import com.digitalsamurai.automaton.grabber.representation.exception.requests.UpdateHttpRequestStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.AddServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DeactivateServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DeleteServerStorageException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.DuplicateServerException
+import com.digitalsamurai.automaton.grabber.representation.exception.servers.ServerHasRequestsException
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMock
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
@@ -42,10 +63,10 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @param meta metadata defining the storage scope.
      * @return reconstructed API or a typed read error.
      */
-    @Throws(AutomatonGrabberGetApiException.Storage::class)
+    @Throws(GetApiStorageException::class)
     public suspend fun getApi(
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, AutomatonGrabberGetApiException>
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, GetApiException>
 
     /**
      * Synchronizes stored server trees with the parsed API.
@@ -55,13 +76,13 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return applied changes or a typed synchronization error.
      */
     @Throws(
-        AutomatonGrabberSyncException.Conflict::class,
-        AutomatonGrabberSyncException.Storage::class,
+        SyncConflictException::class,
+        SyncStorageException::class,
     )
     public suspend fun syncApi(
         request: SyncApi,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberSyncException>
+    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, SyncException>
 
     /**
      * Adds an active manually managed server for the current user's team.
@@ -71,9 +92,9 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return added server or a typed uniqueness, actor or storage error.
      */
     @Throws(
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberAddServerException.DuplicateServer::class,
-        AutomatonGrabberAddServerException.Storage::class,
+        UserActorRequired::class,
+        DuplicateServerException::class,
+        AddServerStorageException::class,
     )
     public suspend fun addServer(
         request: AddServer,
@@ -88,13 +109,13 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return deleted server or a typed dependency, access, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberDeleteServerException.HasRequests::class,
-        AutomatonGrabberException.ServerConcurrentModification::class,
-        AutomatonGrabberDeleteServerException.Storage::class,
+        ServerNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        ServerHasRequestsException::class,
+        ServerConcurrentModification::class,
+        DeleteServerStorageException::class,
     )
     public suspend fun deleteServer(
         request: DeleteServer,
@@ -109,12 +130,12 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return inactive server tree or a typed access, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberException.ServerConcurrentModification::class,
-        AutomatonGrabberDeactivateServerException.Storage::class,
+        ServerNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        ServerConcurrentModification::class,
+        DeactivateServerStorageException::class,
     )
     public suspend fun deactivateServer(
         request: DeactivateServer,
@@ -129,13 +150,13 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return active HTTP request with persisted response identifiers or a typed error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberAddHttpRequestException.DuplicateRequest::class,
-        AutomatonGrabberException.ServerConcurrentModification::class,
-        AutomatonGrabberAddHttpRequestException.Storage::class,
+        ServerNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        DuplicateHttpRequestException::class,
+        ServerConcurrentModification::class,
+        AddHttpRequestStorageException::class,
     )
     public suspend fun addHttpRequest(
         request: AddHttpRequest,
@@ -150,14 +171,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return updated HTTP request with persisted response identifiers or a typed error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.HttpRequestNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberUpdateHttpRequestException.ResponseHasMocks::class,
-        AutomatonGrabberException.HttpRequestConcurrentModification::class,
-        AutomatonGrabberUpdateHttpRequestException.Storage::class,
+        ServerNotFound::class,
+        HttpRequestNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        ResponseHasMocksException::class,
+        HttpRequestConcurrentModification::class,
+        UpdateHttpRequestStorageException::class,
     )
     public suspend fun updateHttpRequest(
         request: UpdateHttpRequest,
@@ -172,15 +193,15 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return deleted HTTP request or a typed dependency, access or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.HttpRequestNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberDeleteHttpRequestException.HasMocks::class,
-        AutomatonGrabberException.ServerConcurrentModification::class,
-        AutomatonGrabberException.HttpRequestConcurrentModification::class,
-        AutomatonGrabberDeleteHttpRequestException.Storage::class,
+        ServerNotFound::class,
+        HttpRequestNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        HttpRequestHasMocksException::class,
+        ServerConcurrentModification::class,
+        HttpRequestConcurrentModification::class,
+        DeleteHttpRequestStorageException::class,
     )
     public suspend fun deleteHttpRequest(
         request: DeleteHttpRequest,
@@ -195,13 +216,13 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return inactive HTTP request or a typed access, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ServerNotFound::class,
-        AutomatonGrabberException.HttpRequestNotFound::class,
-        AutomatonGrabberException.TeamAccessDenied::class,
-        AutomatonGrabberException.UserActorRequired::class,
-        AutomatonGrabberException.ServerManagedByIntegration::class,
-        AutomatonGrabberException.HttpRequestConcurrentModification::class,
-        AutomatonGrabberDeactivateHttpRequestException.Storage::class,
+        ServerNotFound::class,
+        HttpRequestNotFound::class,
+        TeamAccessDenied::class,
+        UserActorRequired::class,
+        ServerManagedByIntegration::class,
+        HttpRequestConcurrentModification::class,
+        DeactivateHttpRequestStorageException::class,
     )
     public suspend fun deactivateHttpRequest(
         request: DeactivateHttpRequest,
@@ -216,11 +237,11 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return added mock or a typed addition error.
      */
     @Throws(
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.InvalidResponse::class,
-        AutomatonGrabberAddMockException.DuplicateId::class,
-        AutomatonGrabberException.ResponseConcurrentModification::class,
-        AutomatonGrabberAddMockException.Storage::class,
+        ResponseNotFound::class,
+        InvalidResponse::class,
+        DuplicateMockIdException::class,
+        ResponseConcurrentModification::class,
+        AddMockStorageException::class,
     )
     public suspend fun addMock(
         request: AddMock,
@@ -235,12 +256,12 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return updated mock or a typed validation, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.MockNotFound::class,
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.InvalidResponse::class,
-        AutomatonGrabberException.MockConcurrentModification::class,
-        AutomatonGrabberException.ResponseConcurrentModification::class,
-        AutomatonGrabberUpdateMockException.Storage::class,
+        MockNotFound::class,
+        ResponseNotFound::class,
+        InvalidResponse::class,
+        MockConcurrentModification::class,
+        ResponseConcurrentModification::class,
+        UpdateMockStorageException::class,
     )
     public suspend fun updateMock(
         request: UpdateMock,
@@ -255,10 +276,10 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return deactivated mock or a typed lookup, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.MockNotFound::class,
-        AutomatonGrabberException.MockConcurrentModification::class,
-        AutomatonGrabberDeactivateMockException.Storage::class,
+        ResponseNotFound::class,
+        MockNotFound::class,
+        MockConcurrentModification::class,
+        DeactivateMockStorageException::class,
     )
     public suspend fun deactivateMock(
         request: DeactivateMock,
@@ -273,10 +294,10 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * @return deleted mock or a typed lookup, concurrency or storage error.
      */
     @Throws(
-        AutomatonGrabberException.ResponseNotFound::class,
-        AutomatonGrabberException.MockNotFound::class,
-        AutomatonGrabberException.MockConcurrentModification::class,
-        AutomatonGrabberDeleteMockException.Storage::class,
+        ResponseNotFound::class,
+        MockNotFound::class,
+        MockConcurrentModification::class,
+        DeleteMockStorageException::class,
     )
     public suspend fun deleteMock(
         request: DeleteMock,

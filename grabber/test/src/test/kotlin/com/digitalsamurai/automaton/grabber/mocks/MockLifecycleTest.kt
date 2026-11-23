@@ -1,7 +1,8 @@
 package com.digitalsamurai.automaton.grabber.mocks
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberAddMockException
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberException
+import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
+import com.digitalsamurai.automaton.grabber.representation.exception.common.MockConcurrentModification
+import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DuplicateMockIdException
 import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockValidationStatus
@@ -46,7 +47,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             ),
             userMeta,
         )
-        assertInstanceOf(AutomatonGrabberException.InvalidResponse::class.java, invalidAddition.exceptionOrNull())
+        assertInstanceOf(InvalidResponse::class.java, invalidAddition.exceptionOrNull())
         assertTrue(documents("mock").isEmpty())
 
         // Создаем валидный мок и записываем его в БД
@@ -77,7 +78,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             ),
             userMeta,
         )
-        assertInstanceOf(AutomatonGrabberAddMockException.DuplicateId::class.java, duplicate.exceptionOrNull())
+        assertInstanceOf(DuplicateMockIdException::class.java, duplicate.exceptionOrNull())
         assertEquals(versionsBeforeDuplicate, documentVersions())
 
         // Обновляем название и содержимое мока с проверкой версий
@@ -108,7 +109,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             ),
             userMeta,
         )
-        assertInstanceOf(AutomatonGrabberException.InvalidResponse::class.java, invalidUpdate.exceptionOrNull())
+        assertInstanceOf(InvalidResponse::class.java, invalidUpdate.exceptionOrNull())
         val staleUpdate = grabber.mocks.updateMock(
             UpdateMock(
                 mockId = addedMock.id,
@@ -121,7 +122,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             userMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberException.MockConcurrentModification::class.java,
+            MockConcurrentModification::class.java,
             staleUpdate.exceptionOrNull(),
         )
 
@@ -150,7 +151,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
             userMeta,
         )
         assertInstanceOf(
-            AutomatonGrabberException.MockConcurrentModification::class.java,
+            MockConcurrentModification::class.java,
             staleDeactivation.exceptionOrNull(),
         )
 
