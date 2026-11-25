@@ -3,7 +3,7 @@ package com.digitalsamurai.automaton.grabber.frontend.saas.routes.requests
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.requiredHttpMethod
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.requiredQuery
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteHttpRequest
@@ -30,9 +30,7 @@ internal fun Route.deleteHttpRequest(context: GrabberRestContext) {
             path = request.path,
             type = HttpRequestType.valueOf(request.type.name),
         )
-        respondResult(
-            context.grabber.request.deleteHttpRequest(command, context.metadata.user),
-        ) { it.toDto() }
+        call.respond(context.grabber.request.deleteHttpRequest(command, context.metadata.user).toDto())
     }
 }
 

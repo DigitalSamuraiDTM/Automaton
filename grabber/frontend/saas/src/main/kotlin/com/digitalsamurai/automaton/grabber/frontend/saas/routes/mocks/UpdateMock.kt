@@ -2,7 +2,7 @@ package com.digitalsamurai.automaton.grabber.frontend.saas.routes.mocks
 
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.requiredQuery
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDomain
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.saas.contracts.MockDto
@@ -22,7 +22,7 @@ internal fun Route.updateMock(context: GrabberRestContext) {
     put("/mocks") {
         val query = UpdateMockQueryDto(id = requiredQuery("id"))
         val command = call.receive<UpdateMockRequestDto>().toDomain(query.id)
-        respondResult(context.grabber.mocks.updateMock(command, context.metadata.user)) { it.toDto() }
+        call.respond(context.grabber.mocks.updateMock(command, context.metadata.user).toDto())
     }
 }
 

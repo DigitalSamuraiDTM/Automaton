@@ -1,11 +1,7 @@
 package com.digitalsamurai.automaton.grabber.storage.api
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
-import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiStorageException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
-import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncStorageException
 import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestConcurrentModification
 import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestNotFound
@@ -61,19 +57,19 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
      * Reads all server trees available in the storage scope.
      *
      * @param meta metadata defining the storage scope.
-     * @return reconstructed API or a typed read error.
+     * @return reconstructed API.
      */
     @Throws(GetApiStorageException::class)
     public suspend fun getApi(
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, GetApiException>
+    ): AutomatonGrabberParsedApi
 
     /**
      * Synchronizes stored server trees with the parsed API.
      *
      * @param request command containing the desired API specification.
      * @param meta metadata required by the storage.
-     * @return applied changes or a typed synchronization error.
+     * @return applied changes.
      */
     @Throws(
         SyncConflictException::class,
@@ -82,14 +78,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun syncApi(
         request: SyncApi,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, SyncException>
+    ): AutomatonGrabberParsedApiDiff
 
     /**
      * Adds an active manually managed server for the current user's team.
      *
      * @param request URL of the server to add.
      * @param meta metadata required by the storage.
-     * @return added server or a typed uniqueness, actor or storage error.
+     * @return added server.
      */
     @Throws(
         UserActorRequired::class,
@@ -99,14 +95,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun addServer(
         request: AddServer,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException>
+    ): AutomatonGrabberParsedApi.Server
 
     /**
      * Deletes a manually managed server only when it has no HTTP requests.
      *
      * @param request server URL business key.
      * @param meta metadata required by the storage.
-     * @return deleted server or a typed dependency, access, concurrency or storage error.
+     * @return deleted server.
      */
     @Throws(
         ServerNotFound::class,
@@ -120,14 +116,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun deleteServer(
         request: DeleteServer,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException>
+    ): AutomatonGrabberParsedApi.Server
 
     /**
      * Deactivates a server, its HTTP requests and all dependent mocks in one transaction.
      *
      * @param request server URL business key.
      * @param meta metadata required by the storage.
-     * @return inactive server tree or a typed access, concurrency or storage error.
+     * @return inactive server tree.
      */
     @Throws(
         ServerNotFound::class,
@@ -140,14 +136,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun deactivateServer(
         request: DeactivateServer,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException>
+    ): AutomatonGrabberParsedApi.Server
 
     /**
      * Adds an HTTP request after enforcing manual management and team ownership policies.
      *
      * @param request parent server business key and HTTP request to add.
      * @param meta metadata required by the storage.
-     * @return active HTTP request with persisted response identifiers or a typed error.
+     * @return active HTTP request with persisted response identifiers.
      */
     @Throws(
         ServerNotFound::class,
@@ -161,14 +157,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun addHttpRequest(
         request: AddHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException>
+    ): ParsedApiRequest.Http
 
     /**
      * Updates an HTTP request and marks all dependent mocks as requiring validation.
      *
      * @param request current HTTP request business key and new mutable request data.
      * @param meta metadata required by the storage.
-     * @return updated HTTP request with persisted response identifiers or a typed error.
+     * @return updated HTTP request with persisted response identifiers.
      */
     @Throws(
         ServerNotFound::class,
@@ -183,14 +179,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun updateHttpRequest(
         request: UpdateHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException>
+    ): ParsedApiRequest.Http
 
     /**
      * Deletes an HTTP request and its responses only when no mocks depend on them.
      *
      * @param request HTTP request business key.
      * @param meta metadata required by the storage.
-     * @return deleted HTTP request or a typed dependency, access or storage error.
+     * @return deleted HTTP request.
      */
     @Throws(
         ServerNotFound::class,
@@ -206,14 +202,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun deleteHttpRequest(
         request: DeleteHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException>
+    ): ParsedApiRequest.Http
 
     /**
      * Deactivates an HTTP request and all child mocks in one transaction.
      *
      * @param request HTTP request business key.
      * @param meta metadata required by the storage.
-     * @return inactive HTTP request or a typed access, concurrency or storage error.
+     * @return inactive HTTP request.
      */
     @Throws(
         ServerNotFound::class,
@@ -227,14 +223,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun deactivateHttpRequest(
         request: DeactivateHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException>
+    ): ParsedApiRequest.Http
 
     /**
      * Adds a mock after validating its response and project-wide identifier.
      *
      * @param request data required to create the mock.
      * @param meta metadata required by the storage.
-     * @return added mock or a typed addition error.
+     * @return added mock.
      */
     @Throws(
         ResponseNotFound::class,
@@ -246,14 +242,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun addMock(
         request: AddMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
+    ): AutomatonGrabberMock
 
     /**
      * Updates an existing mock after validating it against its current parent response.
      *
      * @param request mock identifiers, expected version and new mutable content.
      * @param meta metadata required by the storage.
-     * @return updated mock or a typed validation, concurrency or storage error.
+     * @return updated mock.
      */
     @Throws(
         MockNotFound::class,
@@ -266,14 +262,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun updateMock(
         request: UpdateMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
+    ): AutomatonGrabberMock
 
     /**
      * Deactivates an existing mock by applying the domain deactivation policy.
      *
      * @param request mock identifiers and the version expected by the caller.
      * @param meta metadata required by the storage.
-     * @return deactivated mock or a typed lookup, concurrency or storage error.
+     * @return deactivated mock.
      */
     @Throws(
         ResponseNotFound::class,
@@ -284,14 +280,14 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun deactivateMock(
         request: DeactivateMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
+    ): AutomatonGrabberMock
 
     /**
      * Deletes an existing mock only when its version still matches the caller's snapshot.
      *
      * @param request mock identifiers and the version expected by the caller.
      * @param meta metadata required by the storage.
-     * @return deleted mock or a typed lookup, concurrency or storage error.
+     * @return deleted mock.
      */
     @Throws(
         ResponseNotFound::class,
@@ -302,5 +298,5 @@ public interface AutomatonGrabberStorage<M : AutomatonGrabberStorageMeta> : Auto
     public suspend fun deleteMock(
         request: DeleteMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException>
+    ): AutomatonGrabberMock
 }

@@ -1,7 +1,7 @@
 package com.digitalsamurai.automaton.grabber.frontend.saas.routes.requests
 
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDomain
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.grabber.representation.request.AddHttpRequest
@@ -25,10 +25,8 @@ internal fun Route.addHttpRequest(context: GrabberRestContext) {
             serverUrl = request.serverUrl,
             request = request.request.toDomain(),
         )
-        respondResult(
-            result = context.grabber.request.addHttpRequest(command, context.metadata.user),
-            successStatus = HttpStatusCode.Created,
-        ) { it.toDto() }
+        val addedRequest = context.grabber.request.addHttpRequest(command, context.metadata.user)
+        call.respond(HttpStatusCode.Created, addedRequest.toDto())
     }
 }
 

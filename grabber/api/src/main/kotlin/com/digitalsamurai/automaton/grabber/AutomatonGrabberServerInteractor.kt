@@ -1,7 +1,5 @@
 package com.digitalsamurai.automaton.grabber
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerConcurrentModification
 import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerManagedByIntegration
 import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerNotFound
@@ -28,7 +26,7 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
      *
      * @param request URL of the server to add.
      * @param meta metadata required by the storage.
-     * @return added server or a typed uniqueness, actor or storage error.
+     * @return added server.
      */
     @Throws(
         UserActorRequired::class,
@@ -38,7 +36,7 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
     public suspend fun addServer(
         request: AddServer,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
+    ): AutomatonGrabberParsedApi.Server {
         return storage.addServer(request = request, meta = meta)
     }
 
@@ -47,7 +45,7 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
      *
      * @param request server URL business key.
      * @param meta metadata required by the storage.
-     * @return deleted server or a typed dependency, access, concurrency or storage error.
+     * @return deleted server.
      */
     @Throws(
         ServerNotFound::class,
@@ -61,7 +59,7 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
     public suspend fun deleteServer(
         request: DeleteServer,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
+    ): AutomatonGrabberParsedApi.Server {
         return storage.deleteServer(request = request, meta = meta)
     }
 
@@ -70,7 +68,7 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
      *
      * @param request server URL business key.
      * @param meta metadata required by the storage.
-     * @return inactive server tree or a typed access, concurrency or storage error.
+     * @return inactive server tree.
      */
     @Throws(
         ServerNotFound::class,
@@ -83,7 +81,7 @@ public class AutomatonGrabberServerInteractor<M : AutomatonGrabberStorageMeta> i
     public suspend fun deactivateServer(
         request: DeactivateServer,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
+    ): AutomatonGrabberParsedApi.Server {
         return storage.deactivateServer(request = request, meta = meta)
     }
 }

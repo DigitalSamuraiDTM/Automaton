@@ -1,7 +1,7 @@
 package com.digitalsamurai.automaton.grabber.frontend.saas.routes.tree
 
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.saas.contracts.ApiTreeDto
 import io.ktor.server.routing.Route
@@ -15,7 +15,7 @@ import io.ktor.server.routing.get
  */
 internal fun Route.getTree(context: GrabberRestContext) {
     get("/tree") {
-        respondResult(context.grabber.getApi(context.metadata.user)) { it.toDto() }
+        call.respond(context.grabber.getApi(context.metadata.user).toDto())
     }
 }
 

@@ -2,7 +2,6 @@ package com.digitalsamurai.automaton.grabber.sync.openapi
 
 import com.digitalsamurai.automaton.grabber.frontend.openapi.file.OpenApiFileFrontend
 import com.digitalsamurai.automaton.grabber.frontend.openapi.file.OpenApiFileInput
-import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.support.MongoTestFixture
 import com.digitalsamurai.automaton.grabber.support.storedRequest
 import kotlinx.coroutines.runBlocking
@@ -19,7 +18,7 @@ internal class OpenApiSyncTest : MongoTestFixture() {
     fun openApiSyncLifecycle() = runBlocking {
         // Загружаем начальную OpenAPI-спецификацию и записываем два запроса через frontend
         val frontend = OpenApiFileFrontend(grabber)
-        frontend.grab(OpenApiFileInput(openApiFile("initial.yaml")), integrationMeta).getOrThrow()
+        frontend.grab(OpenApiFileInput(openApiFile("initial.yaml")), integrationMeta)
         val initialApi = storedApi()
         assertEquals(2, initialApi.servers.single().requests.size)
         val initialResponseId = checkNotNull(
@@ -27,7 +26,7 @@ internal class OpenApiSyncTest : MongoTestFixture() {
         )
 
         // Применяем измененную спецификацию с обновленным первым запросом и без второго
-        frontend.grab(OpenApiFileInput(openApiFile("updated.yaml")), integrationMeta).getOrThrow()
+        frontend.grab(OpenApiFileInput(openApiFile("updated.yaml")), integrationMeta)
         val updatedApi = storedApi()
         assertEquals(1, updatedApi.servers.single().requests.size)
         assertEquals(
@@ -43,7 +42,7 @@ internal class OpenApiSyncTest : MongoTestFixture() {
         val repeatedDiff = frontend.grab(
             OpenApiFileInput(openApiFile("updated.yaml")),
             integrationMeta,
-        ).getOrThrow()
+        )
         assertTrue(repeatedDiff.changes.isEmpty())
     }
 }

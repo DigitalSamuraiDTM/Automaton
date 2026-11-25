@@ -1,10 +1,7 @@
 package com.digitalsamurai.automaton.grabber
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiStorageException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
-import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncStorageException
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
@@ -21,7 +18,7 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
      *
      * @param request desired API specification.
      * @param meta metadata required by the storage.
-     * @return applied changes or a typed synchronization error.
+     * @return applied changes.
      */
     @Throws(
         SyncConflictException::class,
@@ -30,7 +27,7 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
     public suspend fun sync(
         request: SyncApi,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, SyncException> {
+    ): AutomatonGrabberParsedApiDiff {
         return storage.syncApi(request = request, meta = meta)
     }
 
@@ -38,12 +35,12 @@ public class AutomatonGrabber<M : AutomatonGrabberStorageMeta> internal construc
      * Reads the API tree with stable identifiers assigned to persisted responses.
      *
      * @param meta metadata required by the storage.
-     * @return stored API representation or a typed read error.
+     * @return stored API representation.
      */
     @Throws(GetApiStorageException::class)
     public suspend fun getApi(
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, GetApiException> {
+    ): AutomatonGrabberParsedApi {
         return storage.getApi(meta)
     }
 

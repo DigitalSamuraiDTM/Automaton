@@ -2,7 +2,7 @@ package com.digitalsamurai.automaton.grabber.frontend.saas.routes.mocks
 
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.requiredQuery
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteMock
 import com.digitalsamurai.automaton.saas.contracts.MockDto
@@ -27,9 +27,7 @@ internal fun Route.deleteMock(context: GrabberRestContext) {
             responseId = request.responseId,
             version = request.version,
         )
-        respondResult(
-            context.grabber.mocks.deleteMock(command, context.metadata.user),
-        ) { it.toDto() }
+        call.respond(context.grabber.mocks.deleteMock(command, context.metadata.user).toDto())
     }
 }
 

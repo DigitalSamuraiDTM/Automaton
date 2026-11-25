@@ -3,7 +3,7 @@ package com.digitalsamurai.automaton.grabber.frontend.saas.routes.requests
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.requiredHttpMethod
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.requiredQuery
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDomain
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
@@ -35,9 +35,7 @@ internal fun Route.updateHttpRequest(context: GrabberRestContext) {
             type = HttpRequestType.valueOf(query.type.name),
             request = body.request.toDomain(),
         )
-        respondResult(
-            context.grabber.request.updateHttpRequest(command, context.metadata.user),
-        ) { it.toDto() }
+        call.respond(context.grabber.request.updateHttpRequest(command, context.metadata.user).toDto())
     }
 }
 

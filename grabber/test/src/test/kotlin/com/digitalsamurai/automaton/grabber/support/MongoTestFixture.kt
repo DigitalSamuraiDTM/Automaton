@@ -3,7 +3,6 @@ package com.digitalsamurai.automaton.grabber.support
 import com.digitalsamurai.automaton.api.Automaton
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
 import com.digitalsamurai.automaton.grabber.grabber
-import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApi
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
@@ -90,7 +89,7 @@ internal abstract class MongoTestFixture {
         api: AutomatonGrabberParsedApi,
         meta: SaaSMongoStorageMeta = integrationMeta,
     ): AutomatonGrabberParsedApiDiff {
-        return grabber.sync(SyncApi(api), meta).getOrThrow()
+        return grabber.sync(SyncApi(api), meta)
     }
 
     /**
@@ -99,7 +98,7 @@ internal abstract class MongoTestFixture {
      * @return stored API tree.
      */
     protected suspend fun storedApi(): AutomatonGrabberParsedApi {
-        return grabber.getApi(integrationMeta).getOrThrow()
+        return grabber.getApi(integrationMeta)
     }
 
     /**

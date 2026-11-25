@@ -1,5 +1,6 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo.ext
 
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
 import com.digitalsamurai.automaton.grabber.representation.exception.common.MockNotFound
 import com.digitalsamurai.automaton.grabber.representation.exception.common.ResponseNotFound
@@ -28,6 +29,26 @@ import kotlinx.coroutines.flow.toList
 import org.bson.types.ObjectId
 
 internal interface SaaSMongoStorageExt {
+
+    /**
+     * Executes an operation and throws the mapped error when it fails.
+     *
+     * @param errorMapper transformation for an operation failure.
+     * @param block operation to execute.
+     * @return value produced by the operation.
+     */
+    suspend fun <T> mapStorageErrors(
+        errorMapper: (Throwable) -> AutomatonGrabberException,
+        block: suspend () -> T,
+    ): T {
+        return try {
+            block()
+        } catch (exception: java.util.concurrent.CancellationException) {
+            throw exception
+        } catch (exception: Throwable) {
+            throw errorMapper(exception)
+        }
+    }
 
     /**
      * Parses the public response identifier of a mock operation.

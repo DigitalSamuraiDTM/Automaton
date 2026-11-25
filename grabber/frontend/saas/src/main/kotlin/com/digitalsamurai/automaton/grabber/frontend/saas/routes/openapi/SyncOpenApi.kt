@@ -2,7 +2,7 @@ package com.digitalsamurai.automaton.grabber.frontend.saas.routes.openapi
 
 import com.digitalsamurai.automaton.grabber.frontend.openapi.file.OpenApiFileInput
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.saas.contracts.ApiDiffDto
 import io.ktor.server.request.receiveText
@@ -28,11 +28,11 @@ internal fun Route.syncOpenApi(context: GrabberRestContext) {
             }
         }
         try {
-            val result = context.openApiFrontend.grab(
+            val diff = context.openApiFrontend.grab(
                 OpenApiFileInput(file),
                 context.metadata.openApiSync,
             )
-            respondResult(result) { it.toDto() }
+            call.respond(diff.toDto())
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 Files.deleteIfExists(file.toPath())

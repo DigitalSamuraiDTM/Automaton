@@ -1,8 +1,6 @@
 package com.digitalsamurai.automaton.grabber.storage.saas.mongo
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
 import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
-import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.GetApiStorageException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
 import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncException
@@ -65,7 +63,6 @@ import com.digitalsamurai.automaton.grabber.representation.policies.requests.Htt
 import com.digitalsamurai.automaton.grabber.representation.policies.requests.applyAddStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.policies.requests.applyDeactivateStatusPolicy as applyHttpRequestDeactivateStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.policies.requests.resolveRemovalStatusPolicy
-import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.representation.policies.servers.applyAddStatusPolicy as applyServerAddStatusPolicy
 import com.digitalsamurai.automaton.grabber.representation.policies.servers.applyDeactivateStatusPolicy as applyServerDeactivateStatusPolicy
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorage
@@ -165,12 +162,12 @@ internal class SaaSMongoStorage(
      * The API info is empty because MongoDB has no API root document.
      *
      * @param meta MongoDB storage metadata containing the team identifier.
-     * @return stored server trees or a typed read error.
+     * @return stored server trees.
      */
     override suspend fun getApi(
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi, GetApiException> {
-        return runCatching(errorMapper = { GetApiStorageException(it) }) {
+    ): AutomatonGrabberParsedApi {
+        return mapStorageErrors(errorMapper = { GetApiStorageException(it) }) {
             val documents = collection.documents(meta.teamId)
             toParsedApi(documents)
         }
@@ -215,13 +212,13 @@ internal class SaaSMongoStorage(
      *
      * @param request command containing the desired API specification.
      * @param meta MongoDB storage metadata.
-     * @return applied domain diff or a typed synchronization error.
+     * @return applied domain diff.
      */
     override suspend fun syncApi(
         request: SyncApi,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, SyncException> {
-        return runCatching(
+    ): AutomatonGrabberParsedApiDiff {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? SyncException
                     ?: SyncStorageException(exception)
@@ -251,13 +248,13 @@ internal class SaaSMongoStorage(
      *
      * @param request URL of the server to add.
      * @param meta MongoDB storage metadata.
-     * @return added server or a typed uniqueness, actor or storage error.
+     * @return added server.
      */
     override suspend fun addServer(
         request: AddServer,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
-        return runCatching(
+    ): AutomatonGrabberParsedApi.Server {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: AddServerStorageException(exception)
@@ -292,13 +289,13 @@ internal class SaaSMongoStorage(
      *
      * @param request server URL business key.
      * @param meta MongoDB storage metadata.
-     * @return deleted server or a typed dependency, access, concurrency or storage error.
+     * @return deleted server.
      */
     override suspend fun deleteServer(
         request: DeleteServer,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
-        return runCatching(
+    ): AutomatonGrabberParsedApi.Server {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: DeleteServerStorageException(exception)
@@ -335,13 +332,13 @@ internal class SaaSMongoStorage(
      *
      * @param request server URL business key.
      * @param meta MongoDB storage metadata.
-     * @return inactive server tree or a typed access, concurrency or storage error.
+     * @return inactive server tree.
      */
     override suspend fun deactivateServer(
         request: DeactivateServer,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApi.Server, AutomatonGrabberException> {
-        return runCatching(
+    ): AutomatonGrabberParsedApi.Server {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: DeactivateServerStorageException(exception)
@@ -447,13 +444,13 @@ internal class SaaSMongoStorage(
      *
      * @param request parent server business key and HTTP request to add.
      * @param meta MongoDB storage metadata.
-     * @return active HTTP request with persisted response identifiers or a typed error.
+     * @return active HTTP request with persisted response identifiers.
      */
     override suspend fun addHttpRequest(
         request: AddHttpRequest,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
-        return runCatching(
+    ): ParsedApiRequest.Http {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: AddHttpRequestStorageException(exception)
@@ -497,13 +494,13 @@ internal class SaaSMongoStorage(
      *
      * @param request current HTTP request business key and new mutable request data.
      * @param meta MongoDB storage metadata.
-     * @return updated HTTP request with persisted response identifiers or a typed error.
+     * @return updated HTTP request with persisted response identifiers.
      */
     override suspend fun updateHttpRequest(
         request: UpdateHttpRequest,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
-        return runCatching(
+    ): ParsedApiRequest.Http {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: UpdateHttpRequestStorageException(exception)
@@ -647,13 +644,13 @@ internal class SaaSMongoStorage(
      *
      * @param request HTTP request business key.
      * @param meta MongoDB storage metadata.
-     * @return deleted HTTP request or a typed dependency, access or storage error.
+     * @return deleted HTTP request.
      */
     override suspend fun deleteHttpRequest(
         request: DeleteHttpRequest,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
-        return runCatching(
+    ): ParsedApiRequest.Http {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: DeleteHttpRequestStorageException(exception)
@@ -724,13 +721,13 @@ internal class SaaSMongoStorage(
      *
      * @param request HTTP request business key.
      * @param meta MongoDB storage metadata.
-     * @return inactive HTTP request or a typed access, concurrency or storage error.
+     * @return inactive HTTP request.
      */
     override suspend fun deactivateHttpRequest(
         request: DeactivateHttpRequest,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
-        return runCatching(
+    ): ParsedApiRequest.Http {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: DeactivateHttpRequestStorageException(exception)
@@ -823,13 +820,13 @@ internal class SaaSMongoStorage(
      *
      * @param request data required to create the mock.
      * @param meta MongoDB storage metadata.
-     * @return added mock or a typed validation, uniqueness, concurrency or storage error.
+     * @return added mock.
      */
     override suspend fun addMock(
         request: AddMock,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
-        return runCatching(
+    ): AutomatonGrabberMock {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException ?: AddMockStorageException(exception)
             },
@@ -888,13 +885,13 @@ internal class SaaSMongoStorage(
      *
      * @param request mock identifiers, expected version and new mutable content.
      * @param meta MongoDB storage metadata.
-     * @return updated mock or a typed validation, concurrency or storage error.
+     * @return updated mock.
      */
     override suspend fun updateMock(
         request: UpdateMock,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
-        return runCatching(
+    ): AutomatonGrabberMock {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: UpdateMockStorageException(exception)
@@ -962,13 +959,13 @@ internal class SaaSMongoStorage(
      *
      * @param request mock identifiers and the version expected by the caller.
      * @param meta MongoDB storage metadata.
-     * @return deactivated mock or a typed lookup, concurrency or storage error.
+     * @return deactivated mock.
      */
     override suspend fun deactivateMock(
         request: DeactivateMock,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
-        return runCatching(
+    ): AutomatonGrabberMock {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: DeactivateMockStorageException(exception)
@@ -1009,13 +1006,13 @@ internal class SaaSMongoStorage(
      *
      * @param request mock identifiers and the version expected by the caller.
      * @param meta MongoDB storage metadata.
-     * @return deleted mock or a typed lookup, concurrency or storage error.
+     * @return deleted mock.
      */
     override suspend fun deleteMock(
         request: DeleteMock,
         meta: SaaSMongoStorageMeta,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
-        return runCatching(
+    ): AutomatonGrabberMock {
+        return mapStorageErrors(
             errorMapper = { exception ->
                 exception as? AutomatonGrabberException
                     ?: DeleteMockStorageException(exception)

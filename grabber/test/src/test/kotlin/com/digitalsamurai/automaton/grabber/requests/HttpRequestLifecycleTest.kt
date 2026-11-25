@@ -6,8 +6,6 @@ import com.digitalsamurai.automaton.grabber.representation.exception.common.User
 import com.digitalsamurai.automaton.grabber.representation.exception.requests.DuplicateHttpRequestException
 import com.digitalsamurai.automaton.grabber.representation.exception.requests.HttpRequestHasMocksException
 import com.digitalsamurai.automaton.grabber.representation.exception.requests.ResponseHasMocksException
-import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
-import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.Header
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
@@ -31,7 +29,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.bson.Document
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -70,7 +68,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                 responseId = responseId,
             ),
             userMeta,
-        ).getOrThrow()
+        )
 
         // Обновляем запрос и проверяем необходимость повторной валидации мока
         sync(testApi(dependentRequest.copy(description = "Changed dependent request"), independentRequest))
@@ -123,11 +121,11 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
         val addedRequest = grabber.request.addHttpRequest(
             AddHttpRequest(serverUrl = TEST_SERVER_URL, request = initialRequest),
             userMeta,
-        ).getOrThrow()
+        )
         grabber.request.addHttpRequest(
             AddHttpRequest(serverUrl = TEST_SERVER_URL, request = testRequest(path = "/removable")),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals(LifecycleStatus.ACTIVE, addedRequest.status)
         assertEquals(setOf(200, 201), addedRequest.responseData.keys)
         val responseId = checkNotNull(addedRequest.responseData.getValue(200).id)
@@ -143,23 +141,21 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                 responseId = responseId,
             ),
             userMeta,
-        ).getOrThrow()
+        )
 
         // Проверяем запрет удаления ответа с зависимым моком через обновление
         val versionsBeforeRejectedUpdate = documentVersions()
-        val rejectedUpdate = grabber.request.updateHttpRequest(
-            UpdateHttpRequest(
-                serverUrl = TEST_SERVER_URL,
-                path = addedRequest.path,
-                type = addedRequest.type,
-                request = addedRequest.copy(responseData = emptyMap()),
-            ),
-            userMeta,
-        )
-        assertInstanceOf(
-            ResponseHasMocksException::class.java,
-            rejectedUpdate.exceptionOrNull(),
-        )
+        assertThrows<ResponseHasMocksException> {
+            grabber.request.updateHttpRequest(
+                UpdateHttpRequest(
+                    serverUrl = TEST_SERVER_URL,
+                    path = addedRequest.path,
+                    type = addedRequest.type,
+                    request = addedRequest.copy(responseData = emptyMap()),
+                ),
+                userMeta,
+            )
+        }
         assertEquals(versionsBeforeRejectedUpdate, documentVersions())
 
         // Обновляем запрос и его ответы, сохраняя бизнес-ключ и жизненный статус
@@ -181,7 +177,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                 ),
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals("/manual", updatedRequest.path)
         assertEquals(HttpRequestType.GET, updatedRequest.type)
         assertEquals(LifecycleStatus.ACTIVE, updatedRequest.status)
@@ -196,18 +192,16 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
         assertEquals("ACTIVE", mockStatusAfterUpdate.getString("lifecycle"))
 
         // Проверяем запрет удаления запроса с зависимостью и его деактивацию
-        val rejectedDeletion = grabber.request.deleteHttpRequest(
-            DeleteHttpRequest(
-                serverUrl = TEST_SERVER_URL,
-                path = updatedRequest.path,
-                type = updatedRequest.type,
-            ),
-            userMeta,
-        )
-        assertInstanceOf(
-            HttpRequestHasMocksException::class.java,
-            rejectedDeletion.exceptionOrNull(),
-        )
+        assertThrows<HttpRequestHasMocksException> {
+            grabber.request.deleteHttpRequest(
+                DeleteHttpRequest(
+                    serverUrl = TEST_SERVER_URL,
+                    path = updatedRequest.path,
+                    type = updatedRequest.type,
+                ),
+                userMeta,
+            )
+        }
         val deactivatedRequest = grabber.request.deactivateHttpRequest(
             DeactivateHttpRequest(
                 serverUrl = TEST_SERVER_URL,
@@ -215,7 +209,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                 type = updatedRequest.type,
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals(LifecycleStatus.INACTIVE, deactivatedRequest.status)
         assertEquals(responseId, deactivatedRequest.responseData.getValue(200).id)
         val mockStatusAfterDeactivation = document("mock", "mockId", "manualRequest200")
@@ -233,7 +227,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                 version = mockMetadata.get("version", Number::class.java).toLong(),
             ),
             userMeta,
-        ).getOrThrow()
+        )
         grabber.request.deleteHttpRequest(
             DeleteHttpRequest(
                 serverUrl = TEST_SERVER_URL,
@@ -241,7 +235,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                 type = deactivatedRequest.type,
             ),
             userMeta,
-        ).getOrThrow()
+        )
         grabber.request.deleteHttpRequest(
             DeleteHttpRequest(
                 serverUrl = TEST_SERVER_URL,
@@ -249,7 +243,7 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
                 type = HttpRequestType.GET,
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertTrue(documents("http_request").isEmpty())
         assertTrue(documents("http_response").isEmpty())
         assertTrue(documents("mock").isEmpty())
@@ -265,26 +259,24 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
         val addedRequest = grabber.request.addHttpRequest(
             AddHttpRequest(serverUrl = TEST_SERVER_URL, request = initialRequest),
             userMeta,
-        ).getOrThrow()
+        )
         grabber.request.addHttpRequest(
             AddHttpRequest(
                 serverUrl = TEST_SERVER_URL,
                 request = testRequest(path = "/protected", type = HttpRequestType.POST),
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals(2, documents("http_request").size)
 
         // Проверяем уникальность полного бизнес-ключа и откат дубликата
         val versionsBeforeDuplicate = documentVersions()
-        val duplicate = grabber.request.addHttpRequest(
-            AddHttpRequest(serverUrl = TEST_SERVER_URL, request = initialRequest),
-            userMeta,
-        )
-        assertInstanceOf(
-            DuplicateHttpRequestException::class.java,
-            duplicate.exceptionOrNull(),
-        )
+        assertThrows<DuplicateHttpRequestException> {
+            grabber.request.addHttpRequest(
+                AddHttpRequest(serverUrl = TEST_SERVER_URL, request = initialRequest),
+                userMeta,
+            )
+        }
         assertEquals(versionsBeforeDuplicate, documentVersions())
 
         // Проверяем запрет всех ручных операций для другой команды
@@ -292,39 +284,47 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             teamId = "${teamId}_foreign",
             actor = SaaSActorMeta.User(id = "foreign-user"),
         )
-        val foreignResults = listOf(
-            grabber.request.addHttpRequest(
-                AddHttpRequest(serverUrl = TEST_SERVER_URL, request = testRequest(path = "/foreign")),
-                foreignMeta,
-            ),
-            grabber.request.updateHttpRequest(
-                UpdateHttpRequest(
-                    serverUrl = TEST_SERVER_URL,
-                    path = addedRequest.path,
-                    type = addedRequest.type,
-                    request = addedRequest.copy(description = "Foreign update"),
-                ),
-                foreignMeta,
-            ),
-            grabber.request.deactivateHttpRequest(
-                DeactivateHttpRequest(
-                    serverUrl = TEST_SERVER_URL,
-                    path = addedRequest.path,
-                    type = addedRequest.type,
-                ),
-                foreignMeta,
-            ),
-            grabber.request.deleteHttpRequest(
-                DeleteHttpRequest(
-                    serverUrl = TEST_SERVER_URL,
-                    path = addedRequest.path,
-                    type = addedRequest.type,
-                ),
-                foreignMeta,
-            ),
+        val foreignOperations = listOf<suspend () -> Unit>(
+            {
+                grabber.request.addHttpRequest(
+                    AddHttpRequest(serverUrl = TEST_SERVER_URL, request = testRequest(path = "/foreign")),
+                    foreignMeta,
+                )
+            },
+            {
+                grabber.request.updateHttpRequest(
+                    UpdateHttpRequest(
+                        serverUrl = TEST_SERVER_URL,
+                        path = addedRequest.path,
+                        type = addedRequest.type,
+                        request = addedRequest.copy(description = "Foreign update"),
+                    ),
+                    foreignMeta,
+                )
+            },
+            {
+                grabber.request.deactivateHttpRequest(
+                    DeactivateHttpRequest(
+                        serverUrl = TEST_SERVER_URL,
+                        path = addedRequest.path,
+                        type = addedRequest.type,
+                    ),
+                    foreignMeta,
+                )
+            },
+            {
+                grabber.request.deleteHttpRequest(
+                    DeleteHttpRequest(
+                        serverUrl = TEST_SERVER_URL,
+                        path = addedRequest.path,
+                        type = addedRequest.type,
+                    ),
+                    foreignMeta,
+                )
+            },
         )
-        foreignResults.forEach { result ->
-            assertInstanceOf(TeamAccessDenied::class.java, result.exceptionOrNull())
+        foreignOperations.forEach { operation ->
+            assertThrows<TeamAccessDenied> { operation() }
         }
         assertEquals(versionsBeforeDuplicate, documentVersions())
 
@@ -333,24 +333,20 @@ internal class HttpRequestLifecycleTest : MongoTestFixture() {
             teamId = teamId,
             actor = SaaSActorMeta.Integration(id = "manual-operation-integration"),
         )
-        val integrationActorResult = grabber.request.addHttpRequest(
-            AddHttpRequest(serverUrl = TEST_SERVER_URL, request = testRequest(path = "/integration")),
-            integrationActorMeta,
-        )
-        assertInstanceOf(
-            UserActorRequired::class.java,
-            integrationActorResult.exceptionOrNull(),
-        )
+        assertThrows<UserActorRequired> {
+            grabber.request.addHttpRequest(
+                AddHttpRequest(serverUrl = TEST_SERVER_URL, request = testRequest(path = "/integration")),
+                integrationActorMeta,
+            )
+        }
         val integrationServerUrl = "http://integration.grabber.test"
         sync(testApi(serverUrl = integrationServerUrl), integrationMeta)
-        val managedServerResult = grabber.request.addHttpRequest(
-            AddHttpRequest(serverUrl = integrationServerUrl, request = testRequest(path = "/managed")),
-            userMeta,
-        )
-        assertInstanceOf(
-            ServerManagedByIntegration::class.java,
-            managedServerResult.exceptionOrNull(),
-        )
+        assertThrows<ServerManagedByIntegration> {
+            grabber.request.addHttpRequest(
+                AddHttpRequest(serverUrl = integrationServerUrl, request = testRequest(path = "/managed")),
+                userMeta,
+            )
+        }
         assertEquals(2, documents("http_request").size)
     }
 }

@@ -1,7 +1,5 @@
 package com.digitalsamurai.automaton.grabber
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
 import com.digitalsamurai.automaton.grabber.representation.exception.common.MockConcurrentModification
 import com.digitalsamurai.automaton.grabber.representation.exception.common.MockNotFound
@@ -30,7 +28,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      *
      * @param request data required to create the mock.
      * @param meta metadata required by the storage.
-     * @return added mock or a typed addition error.
+     * @return added mock.
      */
     @Throws(
         ResponseNotFound::class,
@@ -42,7 +40,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
     public suspend fun addMock(
         request: AddMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
+    ): AutomatonGrabberMock {
         return storage.addMock(request = request, meta = meta)
     }
 
@@ -51,7 +49,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      *
      * @param request mock identifiers, expected version and new mutable content.
      * @param meta metadata required by the storage.
-     * @return updated mock or a typed validation, concurrency or storage error.
+     * @return updated mock.
      */
     @Throws(
         MockNotFound::class,
@@ -64,7 +62,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
     public suspend fun updateMock(
         request: UpdateMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
+    ): AutomatonGrabberMock {
         return storage.updateMock(request = request, meta = meta)
     }
 
@@ -73,7 +71,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      *
      * @param request mock identifiers and the version expected by the caller.
      * @param meta metadata required by the storage.
-     * @return deactivated mock or a typed lookup, concurrency or storage error.
+     * @return deactivated mock.
      */
     @Throws(
         ResponseNotFound::class,
@@ -84,7 +82,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
     public suspend fun deactivateMock(
         request: DeactivateMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
+    ): AutomatonGrabberMock {
         // TODO после деактивации надо оповестить все используемые тесты
         return storage.deactivateMock(request = request, meta = meta)
     }
@@ -94,7 +92,7 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
      *
      * @param request mock identifiers and the version expected by the caller.
      * @param meta metadata required by the storage.
-     * @return deleted mock or a typed dependency, lookup, concurrency or storage error.
+     * @return deleted mock.
      */
     @Throws(
         MockUsedInTestsException::class,
@@ -106,11 +104,9 @@ public class AutomatonGrabberMockInteractor<M : AutomatonGrabberStorageMeta> int
     public suspend fun deleteMock(
         request: DeleteMock,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberMock, AutomatonGrabberException> {
+    ): AutomatonGrabberMock {
         if (hasCreatorTestDependencies(request.mockId)) {
-            return AutomatonGrabberResult.Failure(
-                MockUsedInTestsException(request.mockId),
-            )
+            throw MockUsedInTestsException(request.mockId)
         }
         return storage.deleteMock(request = request, meta = meta)
     }

@@ -3,8 +3,6 @@ package com.digitalsamurai.automaton.grabber.mocks
 import com.digitalsamurai.automaton.grabber.representation.exception.common.InvalidResponse
 import com.digitalsamurai.automaton.grabber.representation.exception.common.MockConcurrentModification
 import com.digitalsamurai.automaton.grabber.representation.exception.mocks.DuplicateMockIdException
-import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
-import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.representation.mocks.AutomatonGrabberMockValidationStatus
 import com.digitalsamurai.automaton.grabber.representation.mocks.MockJsonValue
 import com.digitalsamurai.automaton.grabber.representation.mocks.MockResponseBody
@@ -19,7 +17,7 @@ import com.digitalsamurai.automaton.grabber.support.testMockResponse
 import com.digitalsamurai.automaton.grabber.support.testRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -37,17 +35,18 @@ internal class MockLifecycleTest : MongoTestFixture() {
         )
 
         // Проверяем отклонение мока, не соответствующего схеме ответа
-        val invalidAddition = grabber.mocks.addMock(
-            AddMock(
-                id = "invalidMock",
-                name = "Invalid mock",
-                description = null,
-                responseData = invalidResponse,
-                responseId = responseId,
-            ),
-            userMeta,
-        )
-        assertInstanceOf(InvalidResponse::class.java, invalidAddition.exceptionOrNull())
+        assertThrows<InvalidResponse> {
+            grabber.mocks.addMock(
+                AddMock(
+                    id = "invalidMock",
+                    name = "Invalid mock",
+                    description = null,
+                    responseData = invalidResponse,
+                    responseId = responseId,
+                ),
+                userMeta,
+            )
+        }
         assertTrue(documents("mock").isEmpty())
 
         // Создаем валидный мок и записываем его в БД
@@ -60,7 +59,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
                 responseId = responseId,
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals(LifecycleStatus.ACTIVE, addedMock.status.lifecycle)
         assertEquals(AutomatonGrabberMockValidationStatus.VALID, addedMock.status.validation)
         assertEquals(1L, addedMock.version)
@@ -68,17 +67,18 @@ internal class MockLifecycleTest : MongoTestFixture() {
 
         // Проверяем уникальность идентификатора и откат транзакции при дубликате
         val versionsBeforeDuplicate = documentVersions()
-        val duplicate = grabber.mocks.addMock(
-            AddMock(
-                id = addedMock.id,
-                name = "Duplicate",
-                description = null,
-                responseData = testMockResponse(),
-                responseId = responseId,
-            ),
-            userMeta,
-        )
-        assertInstanceOf(DuplicateMockIdException::class.java, duplicate.exceptionOrNull())
+        assertThrows<DuplicateMockIdException> {
+            grabber.mocks.addMock(
+                AddMock(
+                    id = addedMock.id,
+                    name = "Duplicate",
+                    description = null,
+                    responseData = testMockResponse(),
+                    responseId = responseId,
+                ),
+                userMeta,
+            )
+        }
         assertEquals(versionsBeforeDuplicate, documentVersions())
 
         // Обновляем название и содержимое мока с проверкой версий
@@ -92,39 +92,38 @@ internal class MockLifecycleTest : MongoTestFixture() {
                 responseData = testMockResponse(message = "updated"),
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals("Updated authorization success", updatedMock.name)
         assertEquals(AutomatonGrabberMockValidationStatus.VALID, updatedMock.status.validation)
         assertEquals(addedMock.version + 1, updatedMock.version)
 
         // Проверяем отклонение невалидного обновления и устаревшей версии
-        val invalidUpdate = grabber.mocks.updateMock(
-            UpdateMock(
-                mockId = addedMock.id,
-                responseId = responseId,
-                version = updatedMock.version,
-                name = updatedMock.name,
-                description = updatedMock.description,
-                responseData = invalidResponse,
-            ),
-            userMeta,
-        )
-        assertInstanceOf(InvalidResponse::class.java, invalidUpdate.exceptionOrNull())
-        val staleUpdate = grabber.mocks.updateMock(
-            UpdateMock(
-                mockId = addedMock.id,
-                responseId = responseId,
-                version = addedMock.version,
-                name = "Stale update",
-                description = null,
-                responseData = testMockResponse(),
-            ),
-            userMeta,
-        )
-        assertInstanceOf(
-            MockConcurrentModification::class.java,
-            staleUpdate.exceptionOrNull(),
-        )
+        assertThrows<InvalidResponse> {
+            grabber.mocks.updateMock(
+                UpdateMock(
+                    mockId = addedMock.id,
+                    responseId = responseId,
+                    version = updatedMock.version,
+                    name = updatedMock.name,
+                    description = updatedMock.description,
+                    responseData = invalidResponse,
+                ),
+                userMeta,
+            )
+        }
+        assertThrows<MockConcurrentModification> {
+            grabber.mocks.updateMock(
+                UpdateMock(
+                    mockId = addedMock.id,
+                    responseId = responseId,
+                    version = addedMock.version,
+                    name = "Stale update",
+                    description = null,
+                    responseData = testMockResponse(),
+                ),
+                userMeta,
+            )
+        }
 
         // Деактивируем мок и проверяем сохранение результата
         val deactivatedMock = grabber.mocks.deactivateMock(
@@ -134,7 +133,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
                 version = updatedMock.version,
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals(LifecycleStatus.INACTIVE, deactivatedMock.status.lifecycle)
         assertEquals(updatedMock.version + 1, deactivatedMock.version)
         val persistedStatus = document("mock", "mockId", addedMock.id)
@@ -142,18 +141,16 @@ internal class MockLifecycleTest : MongoTestFixture() {
         assertEquals("INACTIVE", persistedStatus.getString("lifecycle"))
 
         // Проверяем конфликт повторной деактивации по устаревшей версии
-        val staleDeactivation = grabber.mocks.deactivateMock(
-            DeactivateMock(
-                mockId = addedMock.id,
-                responseId = responseId,
-                version = updatedMock.version,
-            ),
-            userMeta,
-        )
-        assertInstanceOf(
-            MockConcurrentModification::class.java,
-            staleDeactivation.exceptionOrNull(),
-        )
+        assertThrows<MockConcurrentModification> {
+            grabber.mocks.deactivateMock(
+                DeactivateMock(
+                    mockId = addedMock.id,
+                    responseId = responseId,
+                    version = updatedMock.version,
+                ),
+                userMeta,
+            )
+        }
 
         // Обновляем неактивный мок и проверяем сохранение его жизненного статуса
         val updatedInactiveMock = grabber.mocks.updateMock(
@@ -166,7 +163,7 @@ internal class MockLifecycleTest : MongoTestFixture() {
                 responseData = deactivatedMock.responseData,
             ),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals(LifecycleStatus.INACTIVE, updatedInactiveMock.status.lifecycle)
         assertEquals(AutomatonGrabberMockValidationStatus.VALID, updatedInactiveMock.status.validation)
     }

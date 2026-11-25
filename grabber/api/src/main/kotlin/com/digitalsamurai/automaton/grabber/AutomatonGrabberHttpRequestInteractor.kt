@@ -1,7 +1,5 @@
 package com.digitalsamurai.automaton.grabber
 
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestConcurrentModification
 import com.digitalsamurai.automaton.grabber.representation.exception.common.HttpRequestNotFound
 import com.digitalsamurai.automaton.grabber.representation.exception.common.ServerConcurrentModification
@@ -33,7 +31,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
      *
      * @param request parent server business key and HTTP request to add.
      * @param meta metadata required by the storage.
-     * @return active HTTP request with persisted response identifiers or a typed error.
+     * @return active HTTP request with persisted response identifiers.
      */
     @Throws(
         ServerNotFound::class,
@@ -47,7 +45,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
     public suspend fun addHttpRequest(
         request: AddHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
+    ): ParsedApiRequest.Http {
         return storage.addHttpRequest(request = request, meta = meta)
     }
 
@@ -56,7 +54,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
      *
      * @param request current HTTP request business key and new mutable request data.
      * @param meta metadata required by the storage.
-     * @return updated HTTP request with persisted response identifiers or a typed error.
+     * @return updated HTTP request with persisted response identifiers.
      */
     @Throws(
         ServerNotFound::class,
@@ -71,7 +69,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
     public suspend fun updateHttpRequest(
         request: UpdateHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
+    ): ParsedApiRequest.Http {
         return storage.updateHttpRequest(request = request, meta = meta)
     }
 
@@ -80,7 +78,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
      *
      * @param request HTTP request business key.
      * @param meta metadata required by the storage.
-     * @return deleted HTTP request or a typed dependency, access or storage error.
+     * @return deleted HTTP request.
      */
     @Throws(
         ServerNotFound::class,
@@ -96,7 +94,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
     public suspend fun deleteHttpRequest(
         request: DeleteHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
+    ): ParsedApiRequest.Http {
         return storage.deleteHttpRequest(request = request, meta = meta)
     }
 
@@ -105,7 +103,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
      *
      * @param request HTTP request business key.
      * @param meta metadata required by the storage.
-     * @return inactive HTTP request or a typed access, concurrency or storage error.
+     * @return inactive HTTP request.
      */
     @Throws(
         ServerNotFound::class,
@@ -119,7 +117,7 @@ public class AutomatonGrabberHttpRequestInteractor<M : AutomatonGrabberStorageMe
     public suspend fun deactivateHttpRequest(
         request: DeactivateHttpRequest,
         meta: M,
-    ): AutomatonGrabberResult<ParsedApiRequest.Http, AutomatonGrabberException> {
+    ): ParsedApiRequest.Http {
         return storage.deactivateHttpRequest(request = request, meta = meta)
     }
 }

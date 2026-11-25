@@ -1,12 +1,9 @@
 package com.digitalsamurai.automaton.grabber.frontend.openapi.file
 
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
-import com.digitalsamurai.automaton.grabber.representation.AutomatonGrabberResult
-import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.representation.exception.openapi.InvalidDocumentException
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.AutomatonGrabberParsedApiDiff
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
-import com.digitalsamurai.automaton.grabber.representation.runCatching
 import com.digitalsamurai.automaton.grabber.storage.api.AutomatonGrabberStorageMeta
 import io.swagger.parser.OpenAPIParser
 import io.swagger.v3.oas.models.OpenAPI
@@ -23,24 +20,23 @@ public class OpenApiFileFrontend<M : AutomatonGrabberStorageMeta>(
      *
      * @param input file containing the OpenAPI specification.
      * @param meta metadata required by the storage.
-     * @return applied diff, a document error or a synchronization error.
+     * @return applied diff.
      */
     public suspend fun grab(
         input: OpenApiFileInput,
         meta: M,
-    ): AutomatonGrabberResult<AutomatonGrabberParsedApiDiff, AutomatonGrabberException> {
-        val requestResult = runCatching(
-            errorMapper = { InvalidDocumentException(it) },
-        ) {
+    ): AutomatonGrabberParsedApiDiff {
+        val parsedApi = try {
             parsedApiMapper.getParsedApi(parse(input.file))
+        } catch (exception: java.util.concurrent.CancellationException) {
+            throw exception
+        } catch (exception: Throwable) {
+            throw InvalidDocumentException(exception)
         }
-        return when (requestResult) {
-            is AutomatonGrabberResult.Success -> grabber.sync(
-                request = SyncApi(parsedApi = requestResult.value),
-                meta = meta,
-            )
-            is AutomatonGrabberResult.Failure -> AutomatonGrabberResult.Failure(requestResult.error)
-        }
+        return grabber.sync(
+            request = SyncApi(parsedApi = parsedApi),
+            meta = meta,
+        )
     }
 
     /**

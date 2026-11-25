@@ -2,7 +2,7 @@ package com.digitalsamurai.automaton.grabber.frontend.saas.routes.servers
 
 import com.digitalsamurai.automaton.grabber.frontend.saas.GrabberRestContext
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.requiredQuery
-import com.digitalsamurai.automaton.grabber.frontend.saas.routes.respondResult
+import io.ktor.server.response.respond
 import com.digitalsamurai.automaton.grabber.frontend.saas.toDto
 import com.digitalsamurai.automaton.grabber.representation.request.DeleteServer
 import com.digitalsamurai.automaton.saas.contracts.ServerDto
@@ -18,9 +18,7 @@ import io.ktor.server.routing.delete
 internal fun Route.deleteServer(context: GrabberRestContext) {
     delete("/servers") {
         val request = DeleteServerRequestDto(url = requiredQuery("url"))
-        respondResult(
-            context.grabber.servers.deleteServer(DeleteServer(request.url), context.metadata.user),
-        ) { it.toDto() }
+        call.respond(context.grabber.servers.deleteServer(DeleteServer(request.url), context.metadata.user).toDto())
     }
 }
 

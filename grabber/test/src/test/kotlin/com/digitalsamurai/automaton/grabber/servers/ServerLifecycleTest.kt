@@ -4,8 +4,6 @@ import com.digitalsamurai.automaton.grabber.representation.exception.common.Team
 import com.digitalsamurai.automaton.grabber.representation.exception.common.UserActorRequired
 import com.digitalsamurai.automaton.grabber.representation.exception.servers.DuplicateServerException
 import com.digitalsamurai.automaton.grabber.representation.exception.servers.ServerHasRequestsException
-import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
-import com.digitalsamurai.automaton.grabber.representation.getOrThrow
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.HttpRequestType
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.LifecycleStatus
 import com.digitalsamurai.automaton.grabber.representation.parsedapi.ParsedApiRequest
@@ -23,7 +21,7 @@ import com.digitalsamurai.automaton.grabber.support.testRequest
 import kotlinx.coroutines.runBlocking
 import org.bson.Document
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -34,34 +32,30 @@ internal class ServerLifecycleTest : MongoTestFixture() {
     @DisplayName("Сервер добавляется, каскадно деактивируется и удаляется только после удаления запросов")
     fun serverLifecycle() = runBlocking {
         // Добавляем основной и пустой серверы и проверяем начальные статусы
-        val addedServer = grabber.servers.addServer(AddServer(url = TEST_SERVER_URL), userMeta).getOrThrow()
+        val addedServer = grabber.servers.addServer(AddServer(url = TEST_SERVER_URL), userMeta)
         val emptyServerUrl = "http://empty.grabber.test"
-        grabber.servers.addServer(AddServer(url = emptyServerUrl), userMeta).getOrThrow()
+        grabber.servers.addServer(AddServer(url = emptyServerUrl), userMeta)
         assertEquals(LifecycleStatus.ACTIVE, addedServer.status)
         assertEquals(TEST_SERVER_URL, addedServer.name)
         assertTrue(addedServer.requests.isEmpty())
         assertEquals(2, documents("server").size)
 
         // Проверяем уникальность URL и запрет добавления сервера интеграцией
-        val duplicate = grabber.servers.addServer(AddServer(url = TEST_SERVER_URL), userMeta)
-        assertInstanceOf(
-            DuplicateServerException::class.java,
-            duplicate.exceptionOrNull(),
-        )
-        val integrationAddition = grabber.servers.addServer(
-            AddServer(url = "http://integration-only.grabber.test"),
-            integrationMeta,
-        )
-        assertInstanceOf(
-            UserActorRequired::class.java,
-            integrationAddition.exceptionOrNull(),
-        )
+        assertThrows<DuplicateServerException> {
+            grabber.servers.addServer(AddServer(url = TEST_SERVER_URL), userMeta)
+        }
+        assertThrows<UserActorRequired> {
+            grabber.servers.addServer(
+                AddServer(url = "http://integration-only.grabber.test"),
+                integrationMeta,
+            )
+        }
 
         // Добавляем запрос и зависимый мок
         val addedRequest = grabber.request.addHttpRequest(
             AddHttpRequest(serverUrl = TEST_SERVER_URL, request = testRequest(path = "/server-child")),
             userMeta,
-        ).getOrThrow()
+        )
         val responseId = checkNotNull(addedRequest.responseData.getValue(200).id)
         grabber.mocks.addMock(
             AddMock(
@@ -72,30 +66,26 @@ internal class ServerLifecycleTest : MongoTestFixture() {
                 responseId = responseId,
             ),
             userMeta,
-        ).getOrThrow()
+        )
 
         // Проверяем запрет удаления сервера с запросами и доступ чужой команды
         val versionsBeforeRejectedDeletion = documentVersions()
-        val rejectedDeletion = grabber.servers.deleteServer(DeleteServer(url = TEST_SERVER_URL), userMeta)
-        assertInstanceOf(
-            ServerHasRequestsException::class.java,
-            rejectedDeletion.exceptionOrNull(),
-        )
+        assertThrows<ServerHasRequestsException> {
+            grabber.servers.deleteServer(DeleteServer(url = TEST_SERVER_URL), userMeta)
+        }
         assertEquals(versionsBeforeRejectedDeletion, documentVersions())
-        val foreignDeactivation = grabber.servers.deactivateServer(
-            DeactivateServer(url = TEST_SERVER_URL),
-            userMeta.copy(teamId = "${teamId}_foreign"),
-        )
-        assertInstanceOf(
-            TeamAccessDenied::class.java,
-            foreignDeactivation.exceptionOrNull(),
-        )
+        assertThrows<TeamAccessDenied> {
+            grabber.servers.deactivateServer(
+                DeactivateServer(url = TEST_SERVER_URL),
+                userMeta.copy(teamId = "${teamId}_foreign"),
+            )
+        }
 
         // Деактивируем сервер и проверяем каскад на запросы и моки
         val deactivatedServer = grabber.servers.deactivateServer(
             DeactivateServer(url = TEST_SERVER_URL),
             userMeta,
-        ).getOrThrow()
+        )
         assertEquals(LifecycleStatus.INACTIVE, deactivatedServer.status)
 
         val deactivatedRequest = deactivatedServer.requests.filterIsInstance<ParsedApiRequest.Http>().single()
@@ -110,7 +100,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
 
         // Повторяем деактивацию и проверяем отсутствие новых записей
         val versionsBeforeRepeatedDeactivation = documentVersions()
-        grabber.servers.deactivateServer(DeactivateServer(url = TEST_SERVER_URL), userMeta).getOrThrow()
+        grabber.servers.deactivateServer(DeactivateServer(url = TEST_SERVER_URL), userMeta)
         assertEquals(versionsBeforeRepeatedDeactivation, documentVersions())
 
         // Последовательно удаляем зависимости и оба сервера
@@ -123,7 +113,7 @@ internal class ServerLifecycleTest : MongoTestFixture() {
                 version = mockMetadata.get("version", Number::class.java).toLong(),
             ),
             userMeta,
-        ).getOrThrow()
+        )
         grabber.request.deleteHttpRequest(
             DeleteHttpRequest(
                 serverUrl = TEST_SERVER_URL,
@@ -131,10 +121,10 @@ internal class ServerLifecycleTest : MongoTestFixture() {
                 type = HttpRequestType.GET,
             ),
             userMeta,
-        ).getOrThrow()
-        val deletedServer = grabber.servers.deleteServer(DeleteServer(url = TEST_SERVER_URL), userMeta).getOrThrow()
+        )
+        val deletedServer = grabber.servers.deleteServer(DeleteServer(url = TEST_SERVER_URL), userMeta)
         assertEquals(LifecycleStatus.INACTIVE, deletedServer.status)
-        grabber.servers.deleteServer(DeleteServer(url = emptyServerUrl), userMeta).getOrThrow()
+        grabber.servers.deleteServer(DeleteServer(url = emptyServerUrl), userMeta)
         assertTrue(documents("server").isEmpty())
         assertTrue(documents("http_request").isEmpty())
         assertTrue(documents("http_response").isEmpty())

@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.grabber.frontend.saas
 
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
+import com.digitalsamurai.automaton.grabber.representation.exception.AutomatonGrabberException
 import com.digitalsamurai.automaton.grabber.frontend.openapi.file.OpenApiFileFrontend
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.health.health
 import com.digitalsamurai.automaton.grabber.frontend.saas.routes.mocks.addMock
@@ -65,6 +66,13 @@ internal fun Application.automatonGrabberRest(
         )
     }
     install(StatusPages) {
+        exception<AutomatonGrabberException> { call, exception ->
+            val (status, error) = exception.toHttpError()
+            if (status == HttpStatusCode.InternalServerError) {
+                this@automatonGrabberRest.log.error("Grabber REST request failure", exception)
+            }
+            call.respond(status, error)
+        }
         exception<IllegalArgumentException> { call, exception ->
             call.respond(
                 HttpStatusCode.BadRequest,
@@ -78,6 +86,7 @@ internal fun Application.automatonGrabberRest(
             )
         }
         exception<Throwable> { call, exception ->
+            if (exception is java.util.concurrent.CancellationException) throw exception
             this@automatonGrabberRest.log.error("Unhandled REST request failure", exception)
             call.respond(
                 HttpStatusCode.InternalServerError,

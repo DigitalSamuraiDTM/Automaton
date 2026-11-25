@@ -1,7 +1,6 @@
 package com.digitalsamurai.automaton.grabber.sync
 
 import com.digitalsamurai.automaton.grabber.representation.exception.api.SyncConflictException
-import com.digitalsamurai.automaton.grabber.representation.exceptionOrNull
 import com.digitalsamurai.automaton.grabber.representation.request.SyncApi
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSActorMeta
 import com.digitalsamurai.automaton.grabber.support.MongoTestFixture
@@ -9,7 +8,7 @@ import com.digitalsamurai.automaton.grabber.support.testApi
 import com.digitalsamurai.automaton.grabber.support.testRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
@@ -27,13 +26,13 @@ internal class ApiSyncConflictTest : MongoTestFixture() {
             actor = SaaSActorMeta.Integration(id = "another-integration"),
             sourceRevision = "another-revision",
         )
-        val conflict = grabber.sync(
-            SyncApi(testApi(testRequest(path = "/conflicting"), serverName = "Conflicting server")),
-            anotherIntegration,
-        )
-
         // Проверяем типизированный конфликт и отсутствие частичной записи
-        assertInstanceOf(SyncConflictException::class.java, conflict.exceptionOrNull())
+        assertThrows<SyncConflictException> {
+            grabber.sync(
+                SyncApi(testApi(testRequest(path = "/conflicting"), serverName = "Conflicting server")),
+                anotherIntegration,
+            )
+        }
         assertEquals(versionsBeforeConflict, documentVersions())
         assertEquals(1, documents("server").size)
         assertEquals(1, documents("http_request").size)
