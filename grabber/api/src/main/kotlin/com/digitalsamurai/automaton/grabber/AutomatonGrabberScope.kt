@@ -14,6 +14,9 @@ public object GrabberScope {
     public val storages: GrabberStoragesScope
         get() = GrabberStoragesScope
 
+    public val frontends: GrabberFrontendsScope
+        get() = GrabberFrontendsScope
+
     /**
      * Configures a grabber factory with the required storage factory.
      *

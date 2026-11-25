@@ -67,4 +67,7 @@ includeIfExists(":grabber:representation")
 includeIfExists(":grabber:storage:api")
 includeIfExists(":grabber:storage:saas:mongo")
 includeIfExists(":grabber:frontend:openapi-file")
+includeIfExists(":grabber:frontend:saas")
 includeIfExists(":grabber:test")
+
+includeIfExists(":saas:server:grabber")

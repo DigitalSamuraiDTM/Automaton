@@ -30,7 +30,7 @@
 2. **Project — граница бизнес-данных, Team — граница владения и членства.** Проект принадлежит команде; серверы, запросы, ответы, моки, интеграции и запуски принадлежат проекту.
 3. **Grabber остаётся независимым доменным модулем.** REST, KMP UI и транспортные DTO не должны протекать в `grabber:representation`.
 4. **Backend остаётся JVM.** MongoDB driver, Swagger parser и существующий Grabber не переписываются на KMP без отдельной необходимости.
-5. **KMP используется для контрактов, клиентской логики и UI.** Платформенные возможности реализуются через отдельные adapters/`expect`-`actual`, а не размывают общий домен.
+5. **KMP используется для клиентской логики и UI.** Платформенные возможности реализуются через отдельные adapters/`expect`-`actual`, а не размывают общий домен. Транспортные DTO Grabber принадлежат его SaaS frontend.
 6. **Contract-first REST.** Версионированные HTTP-контракты, сериализуемые DTO, единый формат ошибок и optimistic concurrency через версии/ETag.
 7. **Не создавать распределённых транзакций между базами.** Для связанных процессов использовать явные состояния, идемпотентность, компенсации и outbox, если появятся надёжные асинхронные события.
 8. **Каждая платформа получает только реально поддерживаемые возможности.** Web не получает локальный proxy; мобильный Runner не обещается до подтверждения технической выполнимости.
@@ -41,13 +41,13 @@
 
 ```text
 grabber/                         существующее доменное ядро и storage
+  frontend/
+    saas/                        REST frontend Grabber, transport DTO и мапперы
 saas/
-  contracts/                     KMP DTO, ошибки, версии API; без доменной логики MongoDB
   server/
-    application/                 JVM composition root, HTTP server, конфигурация, observability
+    grabber/                     JVM composition root и конфигурация
     auth/                        OIDC, сессии, пользователи, команды, членство, роли
     projects/                    проекты и их жизненный цикл
-    grabber/                     REST adapter над Grabber API
   client/
     api/                         KMP HTTP client и типизированные repositories
     session/                     KMP session abstraction и платформенные реализации
@@ -215,8 +215,8 @@ saas/
 
 Работы:
 
-- Добавить JVM HTTP application и REST adapter над Grabber, не дублируя доменные политики в контроллерах.
-- Вынести transport DTO в отдельные KMP contracts; не сериализовать доменные модели напрямую.
+- Добавить JVM composition root в `saas:server:grabber` и REST frontend в `grabber:frontend:saas`, не дублируя доменные политики в контроллерах.
+- Хранить transport DTO внутри `grabber:frontend:saas`; не сериализовать доменные модели напрямую.
 - Реализовать ресурсы проектов, серверов, запросов, ответов и моков.
 - Реализовать загрузку OpenAPI, sync, получение diff и чтение дерева.
 - Использовать `ETag`/`If-Match` или эквивалент для версий сущностей.
