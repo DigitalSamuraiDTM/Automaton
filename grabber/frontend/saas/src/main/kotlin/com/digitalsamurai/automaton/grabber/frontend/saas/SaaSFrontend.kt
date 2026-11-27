@@ -3,6 +3,7 @@ package com.digitalsamurai.automaton.grabber.frontend.saas
 import com.digitalsamurai.automaton.grabber.AutomatonGrabber
 import com.digitalsamurai.automaton.grabber.GrabberFrontendsScope
 import com.digitalsamurai.automaton.grabber.storage.saas.mongo.SaaSMongoStorageMeta
+import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 
@@ -25,8 +26,11 @@ public class SaaSFrontend internal constructor(
 ) {
 
     public var port: Int = 8080
-
     public var metadata: GrabberRestMetadata = GrabberRestMetadata()
+
+    private val engine = embeddedServer(Netty, port = port) {
+        automatonGrabberRest(grabber, metadata)
+    }
 
     /**
      * Starts the HTTP frontend and blocks until the server stops.
@@ -34,8 +38,6 @@ public class SaaSFrontend internal constructor(
      * @return Unit after the frontend stops.
      */
     public fun start() {
-        embeddedServer(Netty, port = port) {
-            automatonGrabberRest(grabber, metadata)
-        }.start(wait = true)
+        engine.start(wait = true)
     }
 }
