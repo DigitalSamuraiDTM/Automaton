@@ -17,6 +17,11 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.foundation)
             implementation(compose.material3)
+            implementation(compose.components.resources)
+            implementation(libs.androidx.lifecycle.viewmodel.compose)
+            implementation(libs.koin.core)
+            implementation(projects.saas.client.core.logging)
+            implementation(projects.saas.client.core.navigation)
         }
     }
 }
