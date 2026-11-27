@@ -4,13 +4,13 @@
 
 ## 1. Перевести ViewModel на constructor injection
 
-- [ ] Подключить `koin-compose-viewmodel` совместимой версии и проверить `koinViewModel()` на Wasm и JVM.
-- [ ] Убрать `KoinComponent` и `inject()` из `ViewModelNoArgs` и конкретных ViewModel.
-- [ ] Передавать `LoggerFactory` или готовый `Logger` через конструктор.
-- [ ] Регистрировать ViewModel в Koin как `viewModel`, аргументы передавать через `parametersOf`.
-- [ ] Сохранить создание ViewModel в `ViewModelStoreOwner` текущего navigation destination, не переводить их в `single`.
+- [x] Подключить `koin-compose-viewmodel` совместимой версии и проверить `koinViewModel()` на Wasm и JVM.
+- [x] Убрать `KoinComponent` и `inject()` из `ViewModelNoArgs` и конкретных ViewModel.
+- [x] Передавать `LoggerFactory` или готовый `Logger` через конструктор.
+- [x] Регистрировать ViewModel в Koin как `viewModel`, аргументы передавать через `parametersOf`.
+- [x] Сохранить создание ViewModel в `ViewModelStoreOwner` текущего navigation destination, не переводить их в `single`.
 
-Результат: зависимости видны в конструкторе, ViewModel создаётся в тесте без глобального Koin, lifecycle экрана сохраняется.
+Результат: зависимости видны в конструкторе, ViewModel создаётся в тесте без глобального Koin, lifecycle экрана сохраняется. Совместимость проверена компиляцией общего кода для JVM и production-сборкой Wasm. Параметризованных ViewModel в проекте пока нет; при их появлении аргументы передаются через `parametersOf`.
 
 ## 2. Стабилизировать результаты навигации
 

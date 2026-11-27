@@ -1,9 +1,14 @@
 package com.digitalsamurai.automaton.saas.client.screens.home
 
+import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ViewModelNoArgs
 
-internal class HomeScreenViewModel :
-    ViewModelNoArgs<HomeScreenState, HomeScreenEvents, HomeScreenActions>(name = "HomeScreenViewModel"),
+internal class HomeScreenViewModel(
+    loggerFactory: LoggerFactory,
+) : ViewModelNoArgs<HomeScreenState, HomeScreenEvents, HomeScreenActions>(
+    loggerFactory = loggerFactory,
+    name = "HomeScreenViewModel",
+),
     HomeScreenActions {
 
     /**

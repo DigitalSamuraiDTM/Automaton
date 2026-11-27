@@ -16,8 +16,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 
 public abstract class ScreenNoArgs<STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : ScreenActions, RESULT : ScreenResult> :
     BaseScreen<STATE, EVENTS, ACTIONS, RESULT>(), BreadcrumbsScreen {
@@ -52,10 +50,11 @@ public abstract class ScreenNoArgs<STATE : ScreenState, EVENTS : ScreenEvents, A
 }
 
 public abstract class ViewModelNoArgs<STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : ScreenActions>(
+    loggerFactory: LoggerFactory,
     private val name: String = "BaseViewModel",
-) : ViewModel(), KoinComponent {
+) : ViewModel() {
 
-    protected val logger: Logger = (inject<LoggerFactory>().value.build(name))
+    protected val logger: Logger = loggerFactory.build(name)
 
     public abstract fun initialState(): STATE
 

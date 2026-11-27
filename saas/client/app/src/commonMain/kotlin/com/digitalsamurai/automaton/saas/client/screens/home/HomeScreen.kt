@@ -1,12 +1,12 @@
 package com.digitalsamurai.automaton.saas.client.screens.home
 
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.viewmodel.compose.viewModel
 import automaton.saas.client.app.generated.resources.Res
 import automaton.saas.client.app.generated.resources.home
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
 import org.jetbrains.compose.resources.StringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 internal object HomeScreen :
     BaseRootScreen<HomeScreenState, HomeScreenEvents, HomeScreenActions>() {
@@ -21,7 +21,7 @@ internal object HomeScreen :
      */
     @Composable
     override fun makeViewModel(): HomeScreenViewModel {
-        return viewModel { HomeScreenViewModel() }
+        return koinViewModel<HomeScreenViewModel>()
     }
 
     /**

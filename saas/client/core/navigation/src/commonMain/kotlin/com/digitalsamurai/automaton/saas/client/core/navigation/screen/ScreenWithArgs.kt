@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -53,9 +54,10 @@ public abstract class ScreenWithArgs<ARGS : ScreenArgs, STATE : ScreenState, EVE
 }
 
 public abstract class ViewModelWithArgs<ARGS : ScreenArgs, STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : ScreenActions>(
+    loggerFactory: LoggerFactory,
     private val name: String = "ViewModelWithArgs",
     protected open val args: ARGS,
-) : ViewModelNoArgs<STATE, EVENTS, ACTIONS>(name)
+) : ViewModelNoArgs<STATE, EVENTS, ACTIONS>(loggerFactory = loggerFactory, name = name)
 
 @OptIn(ExperimentalEncodingApi::class)
 internal fun <T> encodeInBase64(serializer: KSerializer<T>, value: T): String {
