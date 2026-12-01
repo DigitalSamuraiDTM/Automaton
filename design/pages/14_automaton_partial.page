@@ -13,19 +13,7 @@ elements:
   shapeName: rect
   fill:
     type: solid
-    color: '#1D191D'
-  opacity: 1
-- elementId: aside-divider
-  elementType: shape
-  bounds:
-  - 239
-  - 0
-  - 1
-  - 1080
-  shapeName: rect
-  fill:
-    type: solid
-    color: '#FFFFFF26'
+    color: '#392730'
   opacity: 1
 - elementId: brand-mark
   elementType: image
@@ -48,7 +36,7 @@ elements:
     text: AUTOMATON
     fontSize: 15
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: true
     align:
     - left
@@ -65,7 +53,7 @@ elements:
   iconName: fas:table-columns
   fill:
     type: solid
-    color: '#918E91'
+    color: '#FFFFFF'
 - elementId: nav-icon-0
   elementType: icon
   bounds:
@@ -76,7 +64,7 @@ elements:
   iconName: fas:table-cells-large
   fill:
     type: solid
-    color: '#DEDDDE'
+    color: '#FFFFFF'
 - elementId: nav-text-0
   elementType: text
   bounds:
@@ -88,7 +76,7 @@ elements:
     text: Функции
     fontSize: 13
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -105,7 +93,7 @@ elements:
   iconName: fas:magnifying-glass
   fill:
     type: solid
-    color: '#DEDDDE'
+    color: '#FFFFFF'
 - elementId: nav-text-1
   elementType: text
   bounds:
@@ -117,7 +105,7 @@ elements:
     text: Поиск
     fontSize: 13
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -146,7 +134,7 @@ elements:
   iconName: fas:house
   fill:
     type: solid
-    color: '#DEDDDE'
+    color: '#FFFFFF'
 - elementId: subnav-text-0
   elementType: text
   bounds:
@@ -158,7 +146,7 @@ elements:
     text: Главная
     fontSize: 13
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -175,7 +163,7 @@ elements:
   iconName: fas:user-lock
   fill:
     type: solid
-    color: '#DEDDDE'
+    color: '#FFFFFF'
 - elementId: subnav-text-1
   elementType: text
   bounds:
@@ -187,7 +175,7 @@ elements:
     text: Права доступа
     fontSize: 13
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -204,7 +192,7 @@ elements:
   iconName: fas:clock-rotate-left
   fill:
     type: solid
-    color: '#DEDDDE'
+    color: '#FFFFFF'
 - elementId: subnav-text-2
   elementType: text
   bounds:
@@ -216,7 +204,7 @@ elements:
     text: Операции
     fontSize: 13
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -247,7 +235,7 @@ elements:
   iconName: fas:heart-pulse
   fill:
     type: solid
-    color: '#ED708E'
+    color: '#FFFFFF'
 - elementId: subnav-text-3
   elementType: text
   bounds:
@@ -259,7 +247,7 @@ elements:
     text: Состояние системы
     fontSize: 13
     fontFamily: Inter
-    color: '#ED708E'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -276,7 +264,7 @@ elements:
   iconName: fas:book
   fill:
     type: solid
-    color: '#DEDDDE'
+    color: '#FFFFFF'
 - elementId: subnav-text-4
   elementType: text
   bounds:
@@ -288,7 +276,7 @@ elements:
     text: Документация
     fontSize: 13
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -299,25 +287,25 @@ elements:
   elementType: icon
   bounds:
   - 20
-  - 911
+  - 963
   - 18
   - 18
   iconName: fas:gear
   fill:
     type: solid
-    color: '#918E91'
+    color: '#FFFFFF'
 - elementId: footer-text-0
   elementType: text
   bounds:
   - 52
-  - 900
+  - 952
   - 172
   - 40
   content:
     text: Настройки
     fontSize: 13
     fontFamily: Inter
-    color: '#918E91'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -328,25 +316,25 @@ elements:
   elementType: icon
   bounds:
   - 20
-  - 955
+  - 1007
   - 18
   - 18
   iconName: fas:circle-question
   fill:
     type: solid
-    color: '#918E91'
+    color: '#FFFFFF'
 - elementId: footer-text-1
   elementType: text
   bounds:
   - 52
-  - 944
+  - 996
   - 172
   - 40
   content:
     text: Помощь
     fontSize: 13
     fontFamily: Inter
-    color: '#918E91'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -357,7 +345,7 @@ elements:
   elementType: shape
   bounds:
   - 12
-  - 1000
+  - 1040
   - 32
   - 32
   shapeName: roundRect
@@ -371,14 +359,14 @@ elements:
   elementType: text
   bounds:
   - 12
-  - 1000
+  - 1040
   - 32
   - 32
   content:
     text: АН
     fontSize: 11
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: true
     align:
     - center
@@ -389,14 +377,14 @@ elements:
   elementType: text
   bounds:
   - 56
-  - 1000
+  - 1040
   - 160
   - 32
   content:
     text: Андрей Н.
     fontSize: 13
     fontFamily: Inter
-    color: '#DEDDDE'
+    color: '#FFFFFF'
     bold: false
     align:
     - left
@@ -409,23 +397,73 @@ elements:
   - 240
   - 0
   - 1680
-  - 64
+  - 42.67
+  shapeName: rect
+  fill:
+    type: solid
+    color: '#392730'
+  opacity: 1
+- elementId: content-corner-background
+  elementType: shape
+  bounds:
+  - 240
+  - 42.67
+  - 20
+  - 20
+  shapeName: rect
+  fill:
+    type: solid
+    color: '#392730'
+  opacity: 1
+- elementId: content-corner-base
+  elementType: shape
+  bounds:
+  - 240
+  - 42.67
+  - 20
+  - 20
+  shapeName: roundRect
+  fill:
+    type: solid
+    color: '#221D22'
+  opacity: 1
+  adjustments:
+  - 50000
+- elementId: content-corner-top-right
+  elementType: shape
+  bounds:
+  - 250
+  - 42.67
+  - 10
+  - 10
   shapeName: rect
   fill:
     type: solid
     color: '#221D22'
   opacity: 1
-- elementId: topbar-line
+- elementId: content-corner-bottom-left
   elementType: shape
   bounds:
   - 240
-  - 63
-  - 1680
-  - 1
+  - 52.67
+  - 10
+  - 10
   shapeName: rect
   fill:
     type: solid
-    color: '#FFFFFF26'
+    color: '#221D22'
+  opacity: 1
+- elementId: content-corner-bottom-right
+  elementType: shape
+  bounds:
+  - 250
+  - 52.67
+  - 10
+  - 10
+  shapeName: rect
+  fill:
+    type: solid
+    color: '#221D22'
   opacity: 1
 - elementId: breadcrumb-0
   elementType: text
@@ -433,7 +471,7 @@ elements:
   - 264
   - 0
   - 64
-  - 64
+  - 42.666666666666664
   content:
     text: Automaton
     fontSize: 13
@@ -451,7 +489,7 @@ elements:
   - 328
   - 0
   - 24
-  - 64
+  - 42.666666666666664
   content:
     text: /
     fontSize: 13
@@ -469,7 +507,7 @@ elements:
   - 352
   - 0
   - 146
-  - 64
+  - 42.666666666666664
   content:
     text: Neuro Photo / Mobile
     fontSize: 13
@@ -485,7 +523,7 @@ elements:
   elementType: image
   bounds:
   - 496.0
-  - 24.0
+  - 13.333333333333332
   - 16
   - 16
   src: media/gravity-chevron-down-secondary-dark.svg
@@ -497,7 +535,7 @@ elements:
   - 516
   - 0
   - 24
-  - 64
+  - 42.666666666666664
   content:
     text: /
     fontSize: 13
@@ -515,7 +553,7 @@ elements:
   - 540
   - 0
   - 121
-  - 64
+  - 42.666666666666664
   content:
     text: Состояние системы
     fontSize: 13

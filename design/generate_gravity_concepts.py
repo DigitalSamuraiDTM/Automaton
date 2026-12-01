@@ -3,10 +3,11 @@ from typing import Any
 import yaml
 
 W, H = 1920, 1080
+TOPBAR_HEIGHT = 64 / 1.5
 ROOT = Path(__file__).resolve().parent
 
 LIGHT = {
-    "theme": "light", "bg": "#FFFFFF", "aside": "#FFFFFF", "float": "#FFFFFF",
+    "theme": "light", "bg": "#FFFFFF", "aside": "#FAEBEB", "float": "#FFFFFF",
     # Непрозрачные эквиваленты text-primary 85%, secondary 50%, hint 30% на белом фоне.
     "text": "#262626", "secondary": "#808080", "hint": "#B3B3B3",
     "line": "#0000001A", "lineStrong": "#00000026", "generic": "#0000000D",
@@ -19,7 +20,7 @@ LIGHT = {
     "code": "#FAFAFA", "grid": "#0000000D", "shell": "#E5E5E5", "shellDark": "#383838", "robotFace": "#262626",
 }
 DARK = {
-    "theme": "dark", "bg": "#221D22", "aside": "#1D191D", "float": "#2D282D",
+    "theme": "dark", "bg": "#221D22", "aside": "#392730", "float": "#2D282D",
     # Непрозрачные эквиваленты текстовых токенов на базовом тёмном фоне #221D22.
     "text": "#DEDDDE", "secondary": "#918E91", "hint": "#646264",
     "line": "#FFFFFF26", "lineStrong": "#FFFFFF40", "generic": "#FFFFFF1A",
@@ -33,9 +34,9 @@ DARK = {
 }
 
 # Модуль контекста использует зелёную идентичность Automaton Grabber.
-GRABBER_LIGHT = {**LIGHT, "selection": "#32BA7626", "brand": "#2D8B5D",
+GRABBER_LIGHT = {**LIGHT, "aside": "#ECFAEB", "selection": "#32BA7626", "brand": "#2D8B5D",
                  "brandHover": "#26784F", "brandHeavy": "#2D8B5D"}
-GRABBER_DARK = {**DARK, "selection": "#4DB09B33", "brand": "#4DB09B",
+GRABBER_DARK = {**DARK, "aside": "#2A382E", "selection": "#4DB09B33", "brand": "#4DB09B",
                 "brandHover": "#66BCA9", "brandHeavy": "#82C8B9"}
 
 
@@ -274,7 +275,7 @@ def field(elements: list, eid: str, x: float, y: float, w: float, caption: str,
 
 
 def breadcrumbs(elements: list, active: str, p: dict[str, str], leaf: str | None = None) -> None:
-    """Создаёт Gravity Breadcrumbs с переключателем проекта. @param elements Список. @param active Текущий раздел. @param p Палитра. @param leaf Страница внутри раздела. @return None."""
+    """Создаёт Gravity Breadcrumbs с переключателем проекта. @param elements Список. @param active Текущий раздел. @param p Палитра. @param leaf Страница внутри раздела."""
     if active == "Настройки":
         items = ["Automaton", active]
     else:
@@ -286,30 +287,33 @@ def breadcrumbs(elements: list, active: str, p: dict[str, str], leaf: str | None
         current = i == len(items) - 1
         project_switch = name == "Neuro Photo / Mobile"
         width = max(64, round(len(name) * 7.1 + (22 if project_switch else 0)))
-        elements.append(txt(f"breadcrumb-{i}", x, 0, width - (18 if project_switch else 0), 64, name, p, 13,
+        elements.append(txt(f"breadcrumb-{i}", x, 0, width - (18 if project_switch else 0), TOPBAR_HEIGHT, name, p, 13,
                             p["text"] if current else p["secondary"]))
         if project_switch:
-            elements.append(ico("breadcrumb-project-chevron", x + width - 20, 24, 16, "fas:chevron-down", p["secondary"]))
+            elements.append(ico("breadcrumb-project-chevron", x + width - 20, (TOPBAR_HEIGHT - 16) / 2, 16,
+                                "fas:chevron-down", p["secondary"]))
         x += width
         if not current:
-            elements.append(txt(f"breadcrumb-separator-{i}", x, 0, 24, 64, "/", p, 13, p["hint"], align="center"))
+            elements.append(txt(f"breadcrumb-separator-{i}", x, 0, 24, TOPBAR_HEIGHT, "/", p, 13, p["hint"], align="center"))
             x += 24
 
 
 def shell(p: dict[str, str], active: str, leaf: str | None = None) -> dict[str, Any]:
     """Создаёт двухуровневый Gravity AsideHeader. @param p Палитра. @param active Текущий пункт. @param leaf Вложенная страница. @return Страница с общими и контекстными действиями."""
     e: list[dict[str, Any]] = []
+    aside_text = "#000000" if p["theme"] == "light" else "#FFFFFF"
+    aside_p = {**p, "text": aside_text}
+    profile_bottom_gap = 8  # Стандартный промежуток 4 px плюс дополнительные 4 px.
     e.append(box("aside", 0, 0, 240, H, p["aside"]))
-    e.append(box("aside-divider", 239, 0, 1, H, p["line"]))
     robot = "grabber-" if active == "Контекст" else ""
     e.append(image("brand-mark", 16, 14, 22, 34, f"media/logo-{robot}{p['theme']}.png"))
-    e.append(txt("brand", 48, 14, 150, 34, "AUTOMATON", p, 15, bold=True))
-    e.append(ico("collapse", 208, 23, 16, "fas:table-columns", p["secondary"]))
+    e.append(txt("brand", 48, 14, 150, 34, "AUTOMATON", aside_p, 15, bold=True))
+    e.append(ico("collapse", 208, 23, 16, "fas:table-columns", aside_text))
     top_nav = [("Функции", "fas:table-cells-large"), ("Поиск", "fas:magnifying-glass")]
     for i, (name, icon_name) in enumerate(top_nav):
         y = 84 + i * 44
-        e.append(ico(f"nav-icon-{i}", 20, y + 11, 18, icon_name, p["text"]))
-        e.append(txt(f"nav-text-{i}", 52, y, 172, 40, name, p, 13))
+        e.append(ico(f"nav-icon-{i}", 20, y + 11, 18, icon_name, aside_text))
+        e.append(txt(f"nav-text-{i}", 52, y, 172, 40, name, aside_p, 13))
     e.append(box("aside-section-line", 16, 184, 208, 1, p["line"]))
     if active == "Автотесты":
         secondary_nav = [("Тест-кейсы", "fas:list-check"), ("Автотесты", "fas:robot"),
@@ -332,22 +336,27 @@ def shell(p: dict[str, str], active: str, leaf: str | None = None) -> dict[str, 
             current = name == active
         if current:
             e.append(box(f"subnav-current-{i}", 8, y, 224, 40, p["selection"], 6))
-        color = p["brandHeavy"] if current else p["text"]
-        e.append(ico(f"subnav-icon-{i}", 20, y + 11, 18, icon_name, color))
-        e.append(txt(f"subnav-text-{i}", 52, y, 172, 40, name, p, 13, color))
+        e.append(ico(f"subnav-icon-{i}", 20, y + 11, 18, icon_name, aside_text))
+        e.append(txt(f"subnav-text-{i}", 52, y, 172, 40, name, aside_p, 13))
     if active == "Автотесты":
         button(e, "create-test-sidebar", 16, 400, 208, "Создать", p, "action", "fas:plus", radius=18)
-    footer_items = [("Настройки", "fas:gear", 900), ("Помощь", "fas:circle-question", 944)]
+    profile_y = H - 32 - profile_bottom_gap
+    footer_items = [("Настройки", "fas:gear", profile_y - 88), ("Помощь", "fas:circle-question", profile_y - 44)]
     for i, (name, icon_name, y) in enumerate(footer_items):
         current = name == active
         if current:
             e.append(box(f"footer-current-{i}", 8, y, 224, 40, p["selection"], 6))
-        color = p["brandHeavy"] if current else p["secondary"]
-        e.append(ico(f"footer-icon-{i}", 20, y + 11, 18, icon_name, color))
-        e.append(txt(f"footer-text-{i}", 52, y, 172, 40, name, p, 13, color))
-    user_label(e, 12, 1000, p)
-    e.append(box("topbar", 240, 0, 1680, 64, p["bg"]))
-    e.append(box("topbar-line", 240, 63, 1680, 1, p["line"]))
+        e.append(ico(f"footer-icon-{i}", 20, y + 11, 18, icon_name, aside_text))
+        e.append(txt(f"footer-text-{i}", 52, y, 172, 40, name, aside_p, 13))
+    user_label(e, 12, profile_y, aside_p)
+    e.append(box("topbar", 240, 0, 1680, TOPBAR_HEIGHT, p["aside"]))
+    # Скругляем верхний левый угол белой контентной области на 10 px.
+    content_radius = 10
+    e.append(box("content-corner-background", 240, TOPBAR_HEIGHT, content_radius * 2, content_radius * 2, p["aside"]))
+    e.append(box("content-corner-base", 240, TOPBAR_HEIGHT, content_radius * 2, content_radius * 2, p["bg"], content_radius))
+    e.append(box("content-corner-top-right", 240 + content_radius, TOPBAR_HEIGHT, content_radius, content_radius, p["bg"]))
+    e.append(box("content-corner-bottom-left", 240, TOPBAR_HEIGHT + content_radius, content_radius, content_radius, p["bg"]))
+    e.append(box("content-corner-bottom-right", 240 + content_radius, TOPBAR_HEIGHT + content_radius, content_radius, content_radius, p["bg"]))
     breadcrumbs(e, active, p, leaf)
     return {"pageType": "content", "background": solid(p["bg"]), "elements": e}
 
