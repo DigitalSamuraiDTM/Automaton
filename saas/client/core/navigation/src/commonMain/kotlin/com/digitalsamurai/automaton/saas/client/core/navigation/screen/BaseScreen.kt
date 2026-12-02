@@ -3,9 +3,12 @@ package com.digitalsamurai.automaton.saas.client.core.navigation.screen
 import androidx.compose.runtime.Composable
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.reflect.KClass
 
 /**
  * Презентация базового экрана и принадлежащих ему навигационных аргументов.
@@ -14,6 +17,9 @@ public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS 
 
     /** Стабильное имя экрана в навигационном URI. */
     public abstract val screenName: String
+
+    /** Тип аргументов, принадлежащих этому экрану. */
+    public abstract val argsType: KClass<ARGS>
 
     /** Serializer аргументов, принадлежащих этому экрану. */
     public abstract val argsSerializer: KSerializer<ARGS>

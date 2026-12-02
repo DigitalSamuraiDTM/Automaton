@@ -22,7 +22,7 @@ import org.jetbrains.compose.resources.StringResource
  */
 public class AppNavigator(
     public val navHostController: NavHostController,
-    public val screens: Set<BaseScreen<*, *, *, *, *>>,
+    public val registry: ScreenRegistry,
     public val globalResultProvider: GlobalResultProvider,
 ) {
 
@@ -92,7 +92,7 @@ public class AppNavigator(
     }
 
     public fun findScreenByRoute(route: String): BaseScreen<*, *, *, *, *>? {
-        return screens.find { it.screenRoute == route }
+        return registry.screenByRoute(route)
     }
 
     /** Обновляет хлебную крошку на экране, который лежит в самом верху стека навигации. */

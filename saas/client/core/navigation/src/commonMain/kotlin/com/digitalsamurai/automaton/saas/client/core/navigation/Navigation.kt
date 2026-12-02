@@ -32,7 +32,7 @@ public fun Navigation(
         enterTransition = { fadeIn(animationSpec = tween(durationMillis = 300)) },
         exitTransition = { fadeOut(animationSpec = tween(durationMillis = 300)) },
     ) {
-        appNavigator.screens.forEach { screen ->
+        appNavigator.registry.screens.forEach { screen ->
             when (screen) {
                 is DialogScreenNoArgs<*, *, *, *, *> -> dialog(route = screen.screenRoute) {
                     screen.NavToScreen(appNavigator, actionBar)

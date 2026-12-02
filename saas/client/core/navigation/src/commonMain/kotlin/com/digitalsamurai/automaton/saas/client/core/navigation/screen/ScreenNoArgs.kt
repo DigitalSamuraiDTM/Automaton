@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
+import kotlin.reflect.KClass
 
 public abstract class ScreenNoArgs<
     ARGS : ScreenArgs,
@@ -25,6 +26,7 @@ public abstract class ScreenNoArgs<
     ACTIONS : ScreenActions,
     RESULT : ScreenResult,
     >(
+    override val argsType: KClass<ARGS>,
     override val argsSerializer: KSerializer<ARGS>,
     public val noArgs: ARGS,
 ) : BaseScreen<ARGS, STATE, EVENTS, ACTIONS, RESULT>(), BreadcrumbsScreen {

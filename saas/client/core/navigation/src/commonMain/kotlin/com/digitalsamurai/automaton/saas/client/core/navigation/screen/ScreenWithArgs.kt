@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import kotlinx.serialization.KSerializer
+import kotlin.reflect.KClass
 
 public abstract class ScreenWithArgs<
     ARGS : ScreenArgs,
@@ -15,6 +16,7 @@ public abstract class ScreenWithArgs<
     ACTIONS : ScreenActions,
     RESULT : ScreenResult,
     >(
+    override val argsType: KClass<ARGS>,
     override val argsSerializer: KSerializer<ARGS>,
 ) : BaseScreen<ARGS, STATE, EVENTS, ACTIONS, RESULT>(), BreadcrumbsScreen {
 

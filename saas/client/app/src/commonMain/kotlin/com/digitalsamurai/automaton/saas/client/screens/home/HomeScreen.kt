@@ -11,6 +11,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 internal object HomeScreen : BaseRootScreen<HomeScreen.Args, HomeScreenState, HomeScreenEvents, HomeScreenActions>(
+    argsType = Args::class,
     argsSerializer = Args.serializer(),
     noArgs = Args,
 ) {

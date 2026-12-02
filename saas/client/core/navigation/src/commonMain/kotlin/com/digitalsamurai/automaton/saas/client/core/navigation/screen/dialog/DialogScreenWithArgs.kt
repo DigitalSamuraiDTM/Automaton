@@ -14,8 +14,9 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWit
 import kotlinx.serialization.KSerializer
 
 public abstract class DialogScreenWithArgs<ARGS : ScreenArgs, STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : DialogScreenActions, RESULT : ScreenResult>(
+    override val argsType: kotlin.reflect.KClass<ARGS>,
     override val argsSerializer: KSerializer<ARGS>,
-) : ScreenWithArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsSerializer) {
+) : ScreenWithArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsType, argsSerializer) {
 
     @Composable
     override fun NavToScreen(

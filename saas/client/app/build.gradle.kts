@@ -28,6 +28,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.ui.test)
+            implementation(libs.kotlinx.serialization.json)
             implementation("org.junit.jupiter:junit-jupiter:${libs.versions.junit.jupiter.get()}")
             implementation("org.junit.platform:junit-platform-launcher:${libs.versions.junit.jupiter.get()}")
         }

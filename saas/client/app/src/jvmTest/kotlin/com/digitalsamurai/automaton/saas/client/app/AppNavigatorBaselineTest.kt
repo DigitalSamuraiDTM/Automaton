@@ -9,12 +9,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavKey
 import automaton.saas.client.app.generated.resources.Res
 import automaton.saas.client.app.generated.resources.home
 import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.GlobalResultProvider
 import com.digitalsamurai.automaton.saas.client.core.navigation.Navigation
+import com.digitalsamurai.automaton.saas.client.core.navigation.ScreenRegistry
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenActions
@@ -25,11 +27,15 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenSta
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ViewModelNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ViewModelWithArgs
+import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.StringResource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -53,6 +59,29 @@ internal class AppNavigatorBaselineTest {
         assertEquals(StartArgs, StartScreen.decodeArgs(StartScreen.encodeArgs(StartArgs)))
         assertEquals("start", StartScreen.getNavigationRoute(StartArgs))
         assertEquals("arguments", ArgumentsScreen.screenName)
+    }
+
+    @Test
+    @DisplayName("Registry связывает экран с именем, ARGS, metadata и polymorphic serializer")
+    fun screenRegistryBaseline() {
+        val args = ArgumentsScreen.Args("42")
+
+        // Проверяем все направления lookup и метаданные экранов
+        assertSame(StartScreen, testRegistry.screenByName("start"))
+        assertSame(PlainScreen, testRegistry.screenByRoute("plain"))
+        assertSame(ArgumentsScreen, testRegistry.screenByArgs(args))
+        assertSame(ArgumentsScreen, testRegistry.screenByArgsType(ArgumentsScreen.Args::class))
+        assertNull(testRegistry.screenByName("unknown"))
+        assertTrue(testRegistry.isRoot(StartScreen))
+        assertFalse(testRegistry.isRoot(PlainScreen))
+        assertFalse(testRegistry.isDialog(ArgumentsScreen))
+        assertEquals(StartScreen.breadcrumbName, testRegistry.breadcrumbName(StartScreen))
+
+        // Проверяем сериализацию ARGS через модуль, собранный registry
+        val json = Json { serializersModule = testRegistry.serializersModule }
+        val serializer = PolymorphicSerializer(NavKey::class)
+        val encoded = json.encodeToString(serializer, args)
+        assertEquals(args, json.decodeFromString(serializer, encoded))
     }
 
     @Test
@@ -133,7 +162,7 @@ internal class AppNavigatorBaselineTest {
             val navHostController = rememberNavController()
             navigator = AppNavigator(
                 navHostController = navHostController,
-                screens = testScreens,
+                registry = testRegistry,
                 globalResultProvider = GlobalResultProvider(),
             )
             Navigation(
@@ -217,6 +246,7 @@ private class TrackingArgsViewModel(
 private data object StartArgs : ScreenArgs()
 
 private object StartScreen : BaseRootScreen<StartArgs, TestState, TestEvents, TestActions>(
+    StartArgs::class,
     StartArgs.serializer(),
     StartArgs,
 ) {
@@ -236,6 +266,7 @@ private object StartScreen : BaseRootScreen<StartArgs, TestState, TestEvents, Te
 private data object PlainArgs : ScreenArgs()
 
 private object PlainScreen : ScreenNoArgs<PlainArgs, TestState, TestEvents, TestActions, Nothing>(
+    PlainArgs::class,
     PlainArgs.serializer(),
     PlainArgs,
 ) {
@@ -252,6 +283,7 @@ private object PlainScreen : ScreenNoArgs<PlainArgs, TestState, TestEvents, Test
 }
 
 private object ArgumentsScreen : ScreenWithArgs<ArgumentsScreen.Args, TestState, TestEvents, TestActions, Nothing>(
+    Args::class,
     Args.serializer(),
 ) {
     @Serializable
@@ -275,6 +307,7 @@ private object ArgumentsScreen : ScreenWithArgs<ArgumentsScreen.Args, TestState,
 private data object ReplacementArgs : ScreenArgs()
 
 private object ReplacementRootScreen : BaseRootScreen<ReplacementArgs, TestState, TestEvents, TestActions>(
+    ReplacementArgs::class,
     ReplacementArgs.serializer(),
     ReplacementArgs,
 ) {
@@ -296,3 +329,5 @@ private val testScreens: Set<BaseScreen<*, *, *, *, *>> = setOf(
     ArgumentsScreen,
     ReplacementRootScreen,
 )
+
+private val testRegistry = ScreenRegistry(testScreens)

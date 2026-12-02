@@ -20,9 +20,10 @@ public abstract class DialogScreenNoArgs<
     ACTIONS : DialogScreenActions,
     RESULT : ScreenResult,
     >(
+    argsType: kotlin.reflect.KClass<ARGS>,
     argsSerializer: KSerializer<ARGS>,
     noArgs: ARGS,
-) : ScreenNoArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsSerializer, noArgs) {
+) : ScreenNoArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsType, argsSerializer, noArgs) {
 
     @Composable
     override fun NavToScreen(

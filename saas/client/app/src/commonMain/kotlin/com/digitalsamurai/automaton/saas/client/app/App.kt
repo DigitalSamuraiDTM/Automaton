@@ -9,11 +9,11 @@ import androidx.navigation.compose.rememberNavController
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.GlobalResultProvider
 import com.digitalsamurai.automaton.saas.client.core.navigation.Navigation
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
+import com.digitalsamurai.automaton.saas.client.core.navigation.ScreenRegistry
 import com.digitalsamurai.automaton.saas.client.screens.home.HomeScreen
 import org.koin.mp.KoinPlatform
 
-private val screens: Set<BaseScreen<*, *, *, *, *>> = setOf(HomeScreen)
+private val screenRegistry = ScreenRegistry(HomeScreen)
 
 /**
  * Отображает навигационный каркас приложения Automaton SaaS.
@@ -28,7 +28,7 @@ internal fun App() {
         val appNavigator = remember(navHostController, globalResultProvider) {
             AppNavigator(
                 navHostController = navHostController,
-                screens = screens,
+                registry = screenRegistry,
                 globalResultProvider = globalResultProvider,
             )
         }

@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.saas.client.core.navigation.screen
 
 import kotlinx.serialization.KSerializer
+import kotlin.reflect.KClass
 
 public abstract class BaseRootScreen<
     ARGS : ScreenArgs,
@@ -8,6 +9,7 @@ public abstract class BaseRootScreen<
     EVENTS : ScreenEvents,
     ACTIONS : ScreenActions,
     >(
+    argsType: KClass<ARGS>,
     argsSerializer: KSerializer<ARGS>,
     noArgs: ARGS,
-) : ScreenNoArgs<ARGS, STATE, EVENTS, ACTIONS, Nothing>(argsSerializer, noArgs)
+) : ScreenNoArgs<ARGS, STATE, EVENTS, ACTIONS, Nothing>(argsType, argsSerializer, noArgs)
