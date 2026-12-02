@@ -2,6 +2,7 @@ plugins {
     id("org.jetbrains.kotlin.multiplatform")
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
@@ -24,5 +25,15 @@ kotlin {
             implementation(projects.saas.client.core.logging)
             implementation(projects.saas.client.core.navigation)
         }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui.test)
+            implementation("org.junit.jupiter:junit-jupiter:${libs.versions.junit.jupiter.get()}")
+            implementation("org.junit.platform:junit-platform-launcher:${libs.versions.junit.jupiter.get()}")
+        }
     }
+}
+
+tasks.named<Test>("jvmTest") {
+    useJUnitPlatform()
 }

@@ -1,0 +1,268 @@
+package com.digitalsamurai.automaton.saas.client.app
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.rememberNavController
+import automaton.saas.client.app.generated.resources.Res
+import automaton.saas.client.app.generated.resources.home
+import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
+import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
+import com.digitalsamurai.automaton.saas.client.core.navigation.GlobalResultProvider
+import com.digitalsamurai.automaton.saas.client.core.navigation.Navigation
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenActions
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenEvents
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenState
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ViewModelNoArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ViewModelWithArgs
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.StringResource
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalTestApi::class)
+internal class AppNavigatorBaselineTest {
+
+    @BeforeEach
+    fun clearViewModelRegistry() {
+        ViewModelRegistry.created.clear()
+        ViewModelRegistry.instances.clear()
+    }
+
+    @Test
+    @DisplayName("Навигация сохраняет порядок экранов, аргументы, возврат назад и замену корня")
+    fun backStackBaseline() = runComposeUiTest {
+        val navigator = installNavigator()
+
+        // Проверяем начальный экран и последовательное открытие экранов
+        runOnIdle { assertRoutes(navigator, StartScreen) }
+        runOnIdle { navigator.navigate(PlainScreen) }
+        runOnIdle { assertRoutes(navigator, StartScreen, PlainScreen) }
+        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("first")) }
+        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("second")) }
+        runOnIdle {
+            assertRoutes(navigator, StartScreen, PlainScreen, ArgumentsScreen, ArgumentsScreen)
+            assertEquals(listOf("args:first", "args:second"), ViewModelRegistry.created.filter { it.startsWith("args:") })
+        }
+
+        // Возвращаемся к выбранному экрану и заменяем весь стек новым корнем
+        runOnIdle { navigator.navigateBack(PlainScreen) }
+        runOnIdle { assertRoutes(navigator, StartScreen, PlainScreen) }
+        runOnIdle { navigator.navigateToNewRoot(ReplacementRootScreen) }
+        runOnIdle { assertRoutes(navigator, ReplacementRootScreen) }
+
+        // Фиксируем текущее поведение: Back на корневом экране очищает стек
+        runOnIdle { navigator.navigateBack() }
+        runOnIdle { assertRoutes(navigator) }
+    }
+
+    @Test
+    @DisplayName("ViewModel переиспользуется при рекомпозиции и очищается при удалении destination")
+    fun viewModelLifecycleBaseline() = runComposeUiTest {
+        val recomposition = mutableStateOf(0)
+        val navigator = installNavigator(recomposition)
+
+        // Открываем экран и запускаем рекомпозицию без смены destination
+        runOnIdle { navigator.navigate(PlainScreen) }
+        lateinit var plainViewModel: TrackedViewModel
+        runOnIdle {
+            plainViewModel = ViewModelRegistry.instances.getValue("plain")
+            assertFalse(plainViewModel.isCleared)
+        }
+        runOnIdle { recomposition.value++ }
+        runOnIdle {
+            assertSame(plainViewModel, ViewModelRegistry.instances.getValue("plain"))
+            assertEquals(1, ViewModelRegistry.created.count { it == "plain" })
+        }
+
+        // Открываем один тип экрана с разными аргументами и удаляем верхний destination
+        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("first")) }
+        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("second")) }
+        lateinit var secondViewModel: TrackedViewModel
+        runOnIdle {
+            secondViewModel = ViewModelRegistry.instances.getValue("args:second")
+            assertFalse(ViewModelRegistry.instances.getValue("args:first").isCleared)
+        }
+        runOnIdle { navigator.navigateBack() }
+        waitUntil(timeoutMillis = 5_000) { secondViewModel.isCleared }
+        runOnIdle {
+            assertFalse(ViewModelRegistry.instances.getValue("args:first").isCleared)
+            assertFalse(plainViewModel.isCleared)
+        }
+
+        // Заменяем корень и проверяем очистку оставшихся ViewModel
+        runOnIdle { navigator.navigateToNewRoot(ReplacementRootScreen) }
+        waitUntil(timeoutMillis = 5_000) {
+            plainViewModel.isCleared && ViewModelRegistry.instances.getValue("args:first").isCleared
+        }
+        runOnIdle {
+            assertFalse(ViewModelRegistry.instances.getValue("replacement").isCleared)
+        }
+    }
+
+    private fun ComposeUiTest.installNavigator(recomposition: State<Int>? = null): AppNavigator {
+        lateinit var navigator: AppNavigator
+        setContent {
+            recomposition?.value
+            val navHostController = rememberNavController()
+            navigator = AppNavigator(
+                navHostController = navHostController,
+                screens = testScreens,
+                globalResultProvider = GlobalResultProvider(),
+            )
+            Navigation(
+                modifier = Modifier,
+                appNavigator = navigator,
+                startScreen = StartScreen,
+                actionBar = {},
+            )
+        }
+        return navigator
+    }
+
+    private fun assertRoutes(navigator: AppNavigator, vararg expected: BaseScreen<*, *, *, *>) {
+        assertEquals(
+            expected.map { it.screenRoute },
+            navigator.navHostController.currentBackStack.value.mapNotNull { it.destination.route },
+        )
+    }
+}
+
+private class TestState : ScreenState()
+private abstract class TestEvents : ScreenEvents()
+private interface TestActions : ScreenActions
+
+private interface TrackedViewModel {
+    val isCleared: Boolean
+}
+
+private object ViewModelRegistry {
+    val created = mutableListOf<String>()
+    val instances = mutableMapOf<String, TrackedViewModel>()
+}
+
+private class TrackingViewModel(
+    owner: String,
+) : ViewModelNoArgs<TestState, TestEvents, TestActions>(LoggerFactory(), owner), TestActions, TrackedViewModel {
+
+    override var isCleared: Boolean = false
+        private set
+
+    init {
+        ViewModelRegistry.created += owner
+        ViewModelRegistry.instances[owner] = this
+    }
+
+    override fun initialState(): TestState = TestState()
+
+    override fun onCleared() {
+        isCleared = true
+        super.onCleared()
+    }
+}
+
+private class TrackingArgsViewModel(
+    args: ArgumentsScreen.Args,
+) : ViewModelWithArgs<ArgumentsScreen.Args, TestState, TestEvents, TestActions>(
+    loggerFactory = LoggerFactory(),
+    name = "args:${args.value}",
+    args = args,
+), TestActions, TrackedViewModel {
+
+    override var isCleared: Boolean = false
+        private set
+
+    private val owner = "args:${args.value}"
+
+    init {
+        ViewModelRegistry.created += owner
+        ViewModelRegistry.instances[owner] = this
+    }
+
+    override fun initialState(): TestState = TestState()
+
+    override fun onCleared() {
+        isCleared = true
+        super.onCleared()
+    }
+}
+
+private object StartScreen : BaseRootScreen<TestState, TestEvents, TestActions>() {
+    override val route = "start"
+    override val breadcrumbName: StringResource = Res.string.home
+
+    @Composable
+    override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("start") }
+
+    override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
+
+    @Composable
+    override fun Screen(state: TestState, actions: TestActions) = Unit
+}
+
+private object PlainScreen : ScreenNoArgs<TestState, TestEvents, TestActions, Nothing>() {
+    override val route = "plain"
+    override val breadcrumbName: StringResource = Res.string.home
+
+    @Composable
+    override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("plain") }
+
+    override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
+
+    @Composable
+    override fun Screen(state: TestState, actions: TestActions) = Unit
+}
+
+private object ArgumentsScreen : ScreenWithArgs<ArgumentsScreen.Args, TestState, TestEvents, TestActions, Nothing>(
+    Args.serializer(),
+) {
+    @Serializable
+    data class Args(val value: String) : ScreenArgs()
+
+    override val route = "arguments"
+    override val breadcrumbName: StringResource = Res.string.home
+
+    @Composable
+    override fun makeViewModelWithArgs(args: Args): TrackingArgsViewModel {
+        return viewModel { TrackingArgsViewModel(args) }
+    }
+
+    override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
+
+    @Composable
+    override fun Screen(state: TestState, actions: TestActions) = Unit
+}
+
+private object ReplacementRootScreen : BaseRootScreen<TestState, TestEvents, TestActions>() {
+    override val route = "replacement"
+    override val breadcrumbName: StringResource = Res.string.home
+
+    @Composable
+    override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("replacement") }
+
+    override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
+
+    @Composable
+    override fun Screen(state: TestState, actions: TestActions) = Unit
+}
+
+private val testScreens: Set<BaseScreen<*, *, *, *>> = setOf(
+    StartScreen,
+    PlainScreen,
+    ArgumentsScreen,
+    ReplacementRootScreen,
+)
