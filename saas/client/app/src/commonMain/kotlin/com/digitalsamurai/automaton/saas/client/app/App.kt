@@ -13,7 +13,7 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScree
 import com.digitalsamurai.automaton.saas.client.screens.home.HomeScreen
 import org.koin.mp.KoinPlatform
 
-private val screens: Set<BaseScreen<*, *, *, *>> = setOf(HomeScreen)
+private val screens: Set<BaseScreen<*, *, *, *, *>> = setOf(HomeScreen)
 
 /**
  * Отображает навигационный каркас приложения Automaton SaaS.

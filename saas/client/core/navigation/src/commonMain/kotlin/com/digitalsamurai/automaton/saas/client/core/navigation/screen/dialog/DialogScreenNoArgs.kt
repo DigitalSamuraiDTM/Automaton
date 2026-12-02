@@ -6,18 +6,29 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenEvents
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenResult
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenState
+import kotlinx.serialization.KSerializer
 
-public abstract class DialogScreenNoArgs<STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : DialogScreenActions, RESULT : ScreenResult> :
-    ScreenNoArgs<STATE, EVENTS, ACTIONS, RESULT>() {
+public abstract class DialogScreenNoArgs<
+    ARGS : ScreenArgs,
+    STATE : ScreenState,
+    EVENTS : ScreenEvents,
+    ACTIONS : DialogScreenActions,
+    RESULT : ScreenResult,
+    >(
+    argsSerializer: KSerializer<ARGS>,
+    noArgs: ARGS,
+) : ScreenNoArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsSerializer, noArgs) {
 
     @Composable
     override fun NavToScreen(
+        args: ARGS,
         appNavigator: AppNavigator,
-        actionBar: @Composable ((@Composable ((Modifier) -> Unit)) -> Unit),
+        actionBar: @Composable (@Composable (modifier: Modifier) -> Unit) -> Unit,
     ) {
         val viewModel = makeViewModel()
 

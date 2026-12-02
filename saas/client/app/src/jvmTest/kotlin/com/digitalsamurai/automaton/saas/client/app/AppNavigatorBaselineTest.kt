@@ -44,6 +44,18 @@ internal class AppNavigatorBaselineTest {
     }
 
     @Test
+    @DisplayName("Экран кодирует и восстанавливает собственные ARGS без отдельного route-объекта")
+    fun screenArgsRoundTrip() {
+        val args = ArgumentsScreen.Args("request/42")
+
+        // Проверяем round-trip аргументов и строковую идентичность экрана
+        assertEquals(args, ArgumentsScreen.decodeArgs(ArgumentsScreen.encodeArgs(args)))
+        assertEquals(StartArgs, StartScreen.decodeArgs(StartScreen.encodeArgs(StartArgs)))
+        assertEquals("start", StartScreen.getNavigationRoute(StartArgs))
+        assertEquals("arguments", ArgumentsScreen.screenName)
+    }
+
+    @Test
     @DisplayName("Навигация сохраняет порядок экранов, аргументы, возврат назад и замену корня")
     fun backStackBaseline() = runComposeUiTest {
         val navigator = installNavigator()
@@ -134,7 +146,7 @@ internal class AppNavigatorBaselineTest {
         return navigator
     }
 
-    private fun assertRoutes(navigator: AppNavigator, vararg expected: BaseScreen<*, *, *, *>) {
+    private fun assertRoutes(navigator: AppNavigator, vararg expected: BaseScreen<*, *, *, *, *>) {
         assertEquals(
             expected.map { it.screenRoute },
             navigator.navHostController.currentBackStack.value.mapNotNull { it.destination.route },
@@ -201,8 +213,14 @@ private class TrackingArgsViewModel(
     }
 }
 
-private object StartScreen : BaseRootScreen<TestState, TestEvents, TestActions>() {
-    override val route = "start"
+@Serializable
+private data object StartArgs : ScreenArgs()
+
+private object StartScreen : BaseRootScreen<StartArgs, TestState, TestEvents, TestActions>(
+    StartArgs.serializer(),
+    StartArgs,
+) {
+    override val screenName = "start"
     override val breadcrumbName: StringResource = Res.string.home
 
     @Composable
@@ -214,8 +232,14 @@ private object StartScreen : BaseRootScreen<TestState, TestEvents, TestActions>(
     override fun Screen(state: TestState, actions: TestActions) = Unit
 }
 
-private object PlainScreen : ScreenNoArgs<TestState, TestEvents, TestActions, Nothing>() {
-    override val route = "plain"
+@Serializable
+private data object PlainArgs : ScreenArgs()
+
+private object PlainScreen : ScreenNoArgs<PlainArgs, TestState, TestEvents, TestActions, Nothing>(
+    PlainArgs.serializer(),
+    PlainArgs,
+) {
+    override val screenName = "plain"
     override val breadcrumbName: StringResource = Res.string.home
 
     @Composable
@@ -233,7 +257,7 @@ private object ArgumentsScreen : ScreenWithArgs<ArgumentsScreen.Args, TestState,
     @Serializable
     data class Args(val value: String) : ScreenArgs()
 
-    override val route = "arguments"
+    override val screenName = "arguments"
     override val breadcrumbName: StringResource = Res.string.home
 
     @Composable
@@ -247,8 +271,14 @@ private object ArgumentsScreen : ScreenWithArgs<ArgumentsScreen.Args, TestState,
     override fun Screen(state: TestState, actions: TestActions) = Unit
 }
 
-private object ReplacementRootScreen : BaseRootScreen<TestState, TestEvents, TestActions>() {
-    override val route = "replacement"
+@Serializable
+private data object ReplacementArgs : ScreenArgs()
+
+private object ReplacementRootScreen : BaseRootScreen<ReplacementArgs, TestState, TestEvents, TestActions>(
+    ReplacementArgs.serializer(),
+    ReplacementArgs,
+) {
+    override val screenName = "replacement"
     override val breadcrumbName: StringResource = Res.string.home
 
     @Composable
@@ -260,7 +290,7 @@ private object ReplacementRootScreen : BaseRootScreen<TestState, TestEvents, Tes
     override fun Screen(state: TestState, actions: TestActions) = Unit
 }
 
-private val testScreens: Set<BaseScreen<*, *, *, *>> = setOf(
+private val testScreens: Set<BaseScreen<*, *, *, *, *>> = setOf(
     StartScreen,
     PlainScreen,
     ArgumentsScreen,

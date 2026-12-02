@@ -15,7 +15,6 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootS
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.decodeFromBase64
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenWithArgs
 
@@ -23,33 +22,31 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.Di
 public fun Navigation(
     modifier: Modifier,
     appNavigator: AppNavigator,
-    startScreen: BaseRootScreen<*, *, *>,
+    startScreen: BaseRootScreen<*, *, *, *>,
     actionBar: @Composable (@Composable (modifier: Modifier) -> Unit) -> Unit,
 ) {
     NavHost(
         modifier = modifier,
         navController = appNavigator.navHostController,
-        startDestination = startScreen.screenRoute,
-        enterTransition = { fadeIn(animationSpec = tween(durationMillis = 400)) },
-        exitTransition = { fadeOut(animationSpec = tween(durationMillis = 400)) },
+        startDestination = startScreen.noArgsNavigationRoute,
+        enterTransition = { fadeIn(animationSpec = tween(durationMillis = 300)) },
+        exitTransition = { fadeOut(animationSpec = tween(durationMillis = 300)) },
     ) {
         appNavigator.screens.forEach { screen ->
             when (screen) {
-                is DialogScreenNoArgs<*, *, *, *> -> dialog(route = screen.screenRoute) { backStackEntry ->
+                is DialogScreenNoArgs<*, *, *, *, *> -> dialog(route = screen.screenRoute) {
                     screen.NavToScreen(appNavigator, actionBar)
                 }
 
                 is DialogScreenWithArgs<*, *, *, *, *> -> dialog(route = screen.screenRoute) { backStackEntry ->
-                    val args = screen.extractArgs(backStackEntry)
-                    screen.NavToScreen(appNavigator = appNavigator, actionBar = actionBar, args = args)
+                    screen.navToScreen(backStackEntry, appNavigator, actionBar)
                 }
 
                 is ScreenWithArgs<*, *, *, *, *> -> composable(route = screen.screenRoute) { backStackEntry ->
-                    val args = screen.extractArgs(backStackEntry)
-                    screen.NavToScreen(appNavigator = appNavigator, actionBar = actionBar, args = args)
+                    screen.navToScreen(backStackEntry, appNavigator, actionBar)
                 }
 
-                is ScreenNoArgs<*, *, *, *> -> composable(route = screen.screenRoute) { backStackEntry ->
+                is ScreenNoArgs<*, *, *, *, *> -> composable(route = screen.screenRoute) {
                     screen.NavToScreen(appNavigator, actionBar)
                 }
             }
@@ -57,10 +54,20 @@ public fun Navigation(
     }
 }
 
-private fun <ARGS : ScreenArgs> ScreenWithArgs<ARGS, *, *, *, *>.extractArgs(backStackEntry: NavBackStackEntry): ARGS {
-    val args = backStackEntry.arguments
-        ?.read { this.getString(ARG_KEY) }
-        ?.decodeFromBase64(argsSerializer)
+@Composable
+private fun <ARGS : ScreenArgs> ScreenWithArgs<ARGS, *, *, *, *>.navToScreen(
+    backStackEntry: NavBackStackEntry,
+    appNavigator: AppNavigator,
+    actionBar: @Composable (@Composable (modifier: Modifier) -> Unit) -> Unit,
+) {
+    NavToScreen(extractArgs(backStackEntry), appNavigator, actionBar)
+}
+
+private fun <ARGS : ScreenArgs> ScreenWithArgs<ARGS, *, *, *, *>.extractArgs(
+    backStackEntry: NavBackStackEntry,
+): ARGS {
+    val encodedArgs = backStackEntry.arguments
+        ?.read { getString(ARG_KEY) }
         ?: throw IllegalStateException("No args provided")
-    return args
+    return decodeArgs(encodedArgs)
 }

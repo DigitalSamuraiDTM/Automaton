@@ -5,13 +5,20 @@ import automaton.saas.client.app.generated.resources.Res
 import automaton.saas.client.app.generated.resources.home
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.StringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-internal object HomeScreen :
-    BaseRootScreen<HomeScreenState, HomeScreenEvents, HomeScreenActions>() {
+internal object HomeScreen : BaseRootScreen<HomeScreen.Args, HomeScreenState, HomeScreenEvents, HomeScreenActions>(
+    argsSerializer = Args.serializer(),
+    noArgs = Args,
+) {
 
-    override val route: String = "home"
+    @Serializable
+    internal data object Args : ScreenArgs()
+
+    override val screenName: String = "home"
     override val breadcrumbName: StringResource = Res.string.home
 
     /**

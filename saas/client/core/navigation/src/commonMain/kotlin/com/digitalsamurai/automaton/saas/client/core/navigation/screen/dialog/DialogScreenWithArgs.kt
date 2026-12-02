@@ -14,16 +14,15 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWit
 import kotlinx.serialization.KSerializer
 
 public abstract class DialogScreenWithArgs<ARGS : ScreenArgs, STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : DialogScreenActions, RESULT : ScreenResult>(
-    override val argsSerializer: KSerializer<ARGS>
+    override val argsSerializer: KSerializer<ARGS>,
 ) : ScreenWithArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsSerializer) {
 
     @Composable
-    public fun NavToScreen(
+    override fun NavToScreen(
         args: ARGS,
         appNavigator: AppNavigator,
-        actionBar: @Composable ((@Composable ((Modifier) -> Unit)) -> Unit),
+        actionBar: @Composable (@Composable (modifier: Modifier) -> Unit) -> Unit,
     ) {
-
         val viewModel = makeViewModelWithArgs(args)
 
         LaunchedEffect(Unit) {
