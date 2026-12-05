@@ -1,9 +1,9 @@
 package com.digitalsamurai.automaton.saas.client.core.navigation
 
-import androidx.navigation.NavHostController
+import androidx.compose.runtime.snapshotFlow
+import androidx.navigation3.runtime.NavBackStack
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BreadcrumbsScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenResult
@@ -21,21 +21,18 @@ import org.jetbrains.compose.resources.StringResource
  * Надо обязать экраны обязательно передавать результат при навигации.
  */
 public class AppNavigator(
-    public val navHostController: NavHostController,
+    public val backStack: NavBackStack<ScreenArgs>,
     public val registry: ScreenRegistry,
     public val globalResultProvider: GlobalResultProvider,
 ) {
 
     public fun navigateToNewRoot(rootScreen: BaseRootScreen<*, *, *, *>) {
-        navHostController.navigate(rootScreen.noArgsNavigationRoute) {
-            popUpTo(0) { inclusive = true }
-        }
-        (rootScreen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.clear()
+        backStack.add(rootScreen.noArgs)
     }
 
     public fun navigate(screen: ScreenNoArgs<*, *, *, *, *>) {
-        navHostController.navigate(screen.noArgsNavigationRoute)
-        (screen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.add(screen.noArgs)
     }
 
     /** Делает навигацию на экран с ожиданием результата. */
@@ -43,8 +40,7 @@ public class AppNavigator(
         screen: ScreenNoArgs<*, *, *, *, R>,
         onResult: (R) -> Unit,
     ) {
-        navHostController.navigate(screen.noArgsNavigationRoute)
-        (screen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.add(screen.noArgs)
         val result = globalResultProvider.listen().filterIsInstance<R>().first()
         onResult(result)
     }
@@ -53,8 +49,7 @@ public class AppNavigator(
         screen: DialogScreenNoArgs<*, *, *, *, R>,
         onResult: (R) -> Unit,
     ) {
-        navHostController.navigate(screen.noArgsNavigationRoute)
-        (screen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.add(screen.noArgs)
         val result = globalResultProvider.listen().filterIsInstance<R>().first()
         onResult(result)
     }
@@ -63,8 +58,7 @@ public class AppNavigator(
         screenWithArgs: DialogScreenWithArgs<T, *, *, *, *>,
         args: T,
     ) {
-        navHostController.navigate(screenWithArgs.getNavigationRoute(args))
-        (screenWithArgs as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.add(args)
     }
 
     public suspend inline fun <T : ScreenArgs, reified R : ScreenResult> navigate(
@@ -72,46 +66,43 @@ public class AppNavigator(
         args: T,
         onResult: (R) -> Unit,
     ) {
-        navHostController.navigate(screenWithArgs.getNavigationRoute(args))
-        (screenWithArgs as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.add(args)
         val result = globalResultProvider.listen().filterIsInstance<R>().first()
         onResult(result)
     }
 
     public fun <T : ScreenArgs> navigate(screenWithArgs: ScreenWithArgs<T, *, *, *, *>, args: T) {
-        navHostController.navigate(screenWithArgs.getNavigationRoute(args))
-        (screenWithArgs as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.add(args)
     }
 
     public fun navigateBack() {
-        navHostController.popBackStack()
+        backStack.removeLastOrNull()
     }
 
     public fun navigateBack(screen: BaseScreen<*, *, *, *, *>) {
-        navHostController.popBackStack(screen.screenRoute, false)
+        val targetIndex = backStack.indexOfLast { args ->
+            registry.screenByArgs(args) == screen
+        }
+        if (targetIndex >= 0) {
+            while (backStack.size > targetIndex + 1) {
+                backStack.removeLastOrNull()
+            }
+        }
     }
 
     public fun findScreenByRoute(route: String): BaseScreen<*, *, *, *, *>? {
         return registry.screenByRoute(route)
     }
 
-    /** Обновляет хлебную крошку на экране, который лежит в самом верху стека навигации. */
-    public fun updateStackTopBreadcrumb(breadcrumbsScreen: BreadcrumbsScreen) {
-        navHostController.currentBackStackEntry?.savedStateHandle?.set(
-            BreadcrumbsScreen.BREADCRUMB_KEY,
-            breadcrumbsScreen.breadcrumbName,
-        )
-    }
-
-    /** @return пара route и ресурс. */
+    /** @return пары route и ресурс для текущего типизированного back stack. */
     public fun observeBreadcrumbNames(): Flow<List<Pair<String, StringResource>>> {
-        return navHostController.currentBackStack.map { backstack ->
-            backstack.filter { it.destination.route != null }
-                .mapNotNull { entry ->
-                    entry.savedStateHandle.get<StringResource>(BreadcrumbsScreen.BREADCRUMB_KEY)?.let {
-                        Pair(entry.destination.route!!, it)
-                    }
+        return snapshotFlow { backStack.toList() }.map { argsList ->
+            argsList.mapNotNull { args ->
+                val screen = registry.screenByArgs(args) ?: return@mapNotNull null
+                registry.breadcrumbName(screen)?.let { breadcrumbName ->
+                    screen.screenRoute to breadcrumbName
                 }
+            }
         }
     }
 }

@@ -3,12 +3,13 @@ package com.digitalsamurai.automaton.saas.client.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import automaton.saas.client.app.generated.resources.Res
 import automaton.saas.client.app.generated.resources.home
@@ -159,12 +160,15 @@ internal class AppNavigatorBaselineTest {
         lateinit var navigator: AppNavigator
         setContent {
             recomposition?.value
-            val navHostController = rememberNavController()
-            navigator = AppNavigator(
-                navHostController = navHostController,
-                registry = testRegistry,
-                globalResultProvider = GlobalResultProvider(),
-            )
+            val backStack = remember { NavBackStack<ScreenArgs>(StartArgs) }
+            val globalResultProvider = remember { GlobalResultProvider() }
+            navigator = remember(backStack, globalResultProvider) {
+                AppNavigator(
+                    backStack = backStack,
+                    registry = testRegistry,
+                    globalResultProvider = globalResultProvider,
+                )
+            }
             Navigation(
                 modifier = Modifier,
                 appNavigator = navigator,
@@ -178,7 +182,7 @@ internal class AppNavigatorBaselineTest {
     private fun assertRoutes(navigator: AppNavigator, vararg expected: BaseScreen<*, *, *, *, *>) {
         assertEquals(
             expected.map { it.screenRoute },
-            navigator.navHostController.currentBackStack.value.mapNotNull { it.destination.route },
+            navigator.backStack.map { args -> testRegistry.screenByArgs(args)?.screenRoute },
         )
     }
 }
