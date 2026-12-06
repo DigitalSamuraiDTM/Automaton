@@ -50,6 +50,11 @@ public class ScreenRegistry(
                     screen.registerSerializer(this)
                 }
             }
+            polymorphic(ScreenArgs::class) {
+                this@ScreenRegistry.screens.forEach { screen ->
+                    screen.registerScreenArgsSerializer(this)
+                }
+            }
         }
     }
 
@@ -60,7 +65,7 @@ public class ScreenRegistry(
     /** @return экран с указанным стабильным именем или null. */
     public fun screenByName(screenName: String): BaseScreen<*, *, *, *, *>? = screensByName[screenName]
 
-    /** @return экран с указанным текущим Navigation 2 route или null. */
+    /** @return экран с указанным строковым route или null. */
     public fun screenByRoute(screenRoute: String): BaseScreen<*, *, *, *, *>? = screensByRoute[screenRoute]
 
     /** @return экран, которому принадлежат указанные ARGS, или null. */
@@ -134,6 +139,12 @@ public class ScreenRegistry(
 
 private fun <ARGS : ScreenArgs> BaseScreen<ARGS, *, *, *, *>.registerSerializer(
     builder: PolymorphicModuleBuilder<NavKey>,
+) {
+    builder.subclass(argsType, argsSerializer)
+}
+
+private fun <ARGS : ScreenArgs> BaseScreen<ARGS, *, *, *, *>.registerScreenArgsSerializer(
+    builder: PolymorphicModuleBuilder<ScreenArgs>,
 ) {
     builder.subclass(argsType, argsSerializer)
 }

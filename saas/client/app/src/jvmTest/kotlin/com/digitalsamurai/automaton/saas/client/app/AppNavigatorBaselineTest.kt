@@ -9,8 +9,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import androidx.savedstate.serialization.SavedStateConfiguration
 import automaton.saas.client.app.generated.resources.Res
 import automaton.saas.client.app.generated.resources.home
 import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
@@ -18,6 +18,7 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.GlobalResultProvider
 import com.digitalsamurai.automaton.saas.client.core.navigation.Navigation
 import com.digitalsamurai.automaton.saas.client.core.navigation.ScreenRegistry
+import com.digitalsamurai.automaton.saas.client.core.navigation.rememberScreenBackStack
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenActions
@@ -193,7 +194,7 @@ internal class AppNavigatorBaselineTest {
         lateinit var navigator: AppNavigator
         setContent {
             recomposition?.value
-            val backStack = remember { NavBackStack<ScreenArgs>(StartArgs) }
+            val backStack = rememberScreenBackStack(testSavedStateConfiguration, StartArgs)
             val globalResultProvider = remember { GlobalResultProvider() }
             navigator = remember(backStack, globalResultProvider) {
                 AppNavigator(
@@ -205,7 +206,6 @@ internal class AppNavigatorBaselineTest {
             Navigation(
                 modifier = Modifier,
                 appNavigator = navigator,
-                startScreen = StartScreen,
                 actionBar = {},
             )
         }
@@ -368,3 +368,6 @@ private val testScreens: Set<BaseScreen<*, *, *, *, *>> = setOf(
 )
 
 private val testRegistry = ScreenRegistry(testScreens)
+private val testSavedStateConfiguration = SavedStateConfiguration {
+    serializersModule = testRegistry.serializersModule
+}

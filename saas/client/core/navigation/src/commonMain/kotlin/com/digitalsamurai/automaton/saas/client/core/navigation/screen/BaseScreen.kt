@@ -27,7 +27,7 @@ public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS 
     public open val screenRoute: String get() = screenName
 
     /**
-     * Формирует текущий строковый route для Navigation 2.
+     * Формирует строковый route с аргументами экрана.
      *
      * @param args аргументы открываемого экрана.
      * @return route с сериализованными аргументами.
