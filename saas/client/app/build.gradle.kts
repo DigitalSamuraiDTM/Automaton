@@ -25,6 +25,9 @@ kotlin {
             implementation(projects.saas.client.core.logging)
             implementation(projects.saas.client.core.navigation)
         }
+        jvmMain.dependencies {
+            implementation(libs.kotlinx.coroutines.swing)
+        }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.ui.test)

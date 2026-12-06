@@ -16,7 +16,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.savedstate.read
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ARG_KEY
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
@@ -95,22 +94,6 @@ private fun NavHostController.syncBackStack(
     targetArgs.drop(commonSize.coerceAtLeast(1)).forEach { args ->
         navigate(registry.navigationRoute(args))
     }
-}
-
-private fun ScreenRegistry.navigationRoute(args: ScreenArgs): String {
-    val screen = screenByArgs(args) ?: error("No screen registered for ${args::class}")
-    return navigationRoute(screen, args)
-}
-
-private fun <ARGS : ScreenArgs> navigationRoute(
-    screen: BaseScreen<ARGS, *, *, *, *>,
-    args: ScreenArgs,
-): String {
-    require(screen.argsType.isInstance(args)) {
-        "Arguments ${args::class} do not belong to ${screen.screenName}"
-    }
-    @Suppress("UNCHECKED_CAST")
-    return screen.getNavigationRoute(args as ARGS)
 }
 
 @Composable

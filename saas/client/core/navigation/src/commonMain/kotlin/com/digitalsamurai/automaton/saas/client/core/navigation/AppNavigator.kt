@@ -8,8 +8,6 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArg
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenResult
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenNoArgs
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenWithArgs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -26,60 +24,74 @@ public class AppNavigator(
     public val globalResultProvider: GlobalResultProvider,
 ) {
 
-    public fun navigateToNewRoot(rootScreen: BaseRootScreen<*, *, *, *>) {
-        backStack.clear()
-        backStack.add(rootScreen.noArgs)
-    }
-
-    public fun navigate(screen: ScreenNoArgs<*, *, *, *, *>) {
+    /** Открывает экран с принадлежащими ему пустыми аргументами. */
+    public fun open(screen: ScreenNoArgs<*, *, *, *, *>) {
+        ensureRegistered(screen, screen.noArgs)
         backStack.add(screen.noArgs)
     }
 
-    /** Делает навигацию на экран с ожиданием результата. */
-    public suspend inline fun <reified R : ScreenResult> navigate(
+    /** Открывает экран с аргументами. */
+    public fun <T : ScreenArgs> open(screen: ScreenWithArgs<T, *, *, *, *>, args: T) {
+        ensureRegistered(screen, args)
+        backStack.add(args)
+    }
+
+    /** Открывает экран и ожидает его типизированный результат. */
+    public suspend inline fun <reified R : ScreenResult> open(
         screen: ScreenNoArgs<*, *, *, *, R>,
         onResult: (R) -> Unit,
     ) {
-        backStack.add(screen.noArgs)
+        open(screen)
         val result = globalResultProvider.listen().filterIsInstance<R>().first()
         onResult(result)
     }
 
-    public suspend inline fun <reified R : ScreenResult> navigate(
-        screen: DialogScreenNoArgs<*, *, *, *, R>,
-        onResult: (R) -> Unit,
-    ) {
-        backStack.add(screen.noArgs)
-        val result = globalResultProvider.listen().filterIsInstance<R>().first()
-        onResult(result)
-    }
-
-    public fun <T : ScreenArgs> navigate(
-        screenWithArgs: DialogScreenWithArgs<T, *, *, *, *>,
-        args: T,
-    ) {
-        backStack.add(args)
-    }
-
-    public suspend inline fun <T : ScreenArgs, reified R : ScreenResult> navigate(
-        screenWithArgs: DialogScreenWithArgs<T, *, *, *, R>,
+    /** Открывает экран с аргументами и ожидает его типизированный результат. */
+    public suspend inline fun <T : ScreenArgs, reified R : ScreenResult> open(
+        screen: ScreenWithArgs<T, *, *, *, R>,
         args: T,
         onResult: (R) -> Unit,
     ) {
-        backStack.add(args)
+        open(screen, args)
         val result = globalResultProvider.listen().filterIsInstance<R>().first()
         onResult(result)
     }
 
-    public fun <T : ScreenArgs> navigate(screenWithArgs: ScreenWithArgs<T, *, *, *, *>, args: T) {
-        backStack.add(args)
+    /** Заменяет весь back stack новым корневым экраном. */
+    public fun openAsNewRoot(rootScreen: BaseRootScreen<*, *, *, *>) {
+        restore(listOf(rootScreen.noArgs))
     }
 
-    public fun navigateBack() {
+    /** Атомарно заменяет back stack после проверки всех зарегистрированных ARGS. */
+    public fun restore(args: List<ScreenArgs>) {
+        args.forEach { item ->
+            require(registry.screenByArgs(item) != null) {
+                "No screen registered for ${item::class}"
+            }
+        }
+        backStack.clear()
+        backStack.addAll(args)
+    }
+
+    /** Восстанавливает back stack из относительного deep link path через общий registry. */
+    public fun restore(path: String) {
+        restore(registry.decodeBackStack(path))
+    }
+
+    /** @return относительный deep link path текущего back stack. */
+    public fun currentPath(): String = registry.encodeBackStack(backStack)
+
+    /** Закрывает текущий экран, удаляя его ARGS из back stack. */
+    public fun close() {
         backStack.removeLastOrNull()
     }
 
-    public fun navigateBack(screen: BaseScreen<*, *, *, *, *>) {
+    /**
+     * Закрывает все экраны выше последнего экземпляра указанного экрана.
+     *
+     * @param screen экран, который должен остаться наверху back stack.
+     */
+    public fun close(screen: BaseScreen<*, *, *, *, *>) {
         val targetIndex = backStack.indexOfLast { args ->
             registry.screenByArgs(args) == screen
         }
@@ -103,6 +115,12 @@ public class AppNavigator(
                     screen.screenRoute to breadcrumbName
                 }
             }
+        }
+    }
+
+    private fun ensureRegistered(screen: BaseScreen<*, *, *, *, *>, args: ScreenArgs) {
+        require(registry.screenByArgs(args) == screen) {
+            "Arguments ${args::class} do not belong to the registered ${screen.screenName}"
         }
     }
 }

@@ -5,6 +5,8 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootS
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BreadcrumbsScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenWithArgs
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
@@ -69,6 +71,53 @@ public class ScreenRegistry(
         argsType: KClass<out ScreenArgs>,
     ): BaseScreen<*, *, *, *, *>? = screensByArgsType[argsType]
 
+    /** Формирует относительный route экрана из его ARGS. */
+    public fun navigationRoute(args: ScreenArgs): String {
+        val screen = screenByArgs(args) ?: error("No screen registered for ${args::class}")
+        return navigationRoute(screen, args)
+    }
+
+    /** Формирует относительный deep link path для последовательности экранов. */
+    public fun encodeBackStack(args: List<ScreenArgs>): String {
+        return args.joinToString(separator = "/", transform = ::navigationRoute)
+    }
+
+    /**
+     * Декодирует относительный deep link path в ARGS зарегистрированных экранов.
+     *
+     * @return полностью проверенная последовательность ARGS.
+     */
+    public fun decodeBackStack(path: String): List<ScreenArgs> {
+        if (path.isBlank()) return emptyList()
+
+        val segments = path.trim('/').split('/')
+        val result = mutableListOf<ScreenArgs>()
+        var index = 0
+        while (index < segments.size) {
+            val screenName = segments[index]
+            val screen = requireNotNull(screenByName(screenName)) {
+                "No screen registered for $screenName"
+            }
+            when (screen) {
+                is ScreenNoArgs<*, *, *, *, *> -> {
+                    result += screen.noArgs
+                    index++
+                }
+
+                is ScreenWithArgs<*, *, *, *, *> -> {
+                    require(index + 1 < segments.size) {
+                        "No arguments provided for $screenName"
+                    }
+                    result += decodeArgs(screen, segments[index + 1])
+                    index += 2
+                }
+
+                else -> error("Unsupported screen type ${screen::class}")
+            }
+        }
+        return result
+    }
+
     /** @return true, если экран является корневым. */
     public fun isRoot(screen: BaseScreen<*, *, *, *, *>): Boolean = screen is BaseRootScreen<*, *, *, *>
 
@@ -88,3 +137,19 @@ private fun <ARGS : ScreenArgs> BaseScreen<ARGS, *, *, *, *>.registerSerializer(
 ) {
     builder.subclass(argsType, argsSerializer)
 }
+
+private fun <ARGS : ScreenArgs> navigationRoute(
+    screen: BaseScreen<ARGS, *, *, *, *>,
+    args: ScreenArgs,
+): String {
+    require(screen.argsType.isInstance(args)) {
+        "Arguments ${args::class} do not belong to ${screen.screenName}"
+    }
+    @Suppress("UNCHECKED_CAST")
+    return screen.getNavigationRoute(args as ARGS)
+}
+
+private fun <ARGS : ScreenArgs> decodeArgs(
+    screen: BaseScreen<ARGS, *, *, *, *>,
+    value: String,
+): ARGS = screen.decodeArgs(value)

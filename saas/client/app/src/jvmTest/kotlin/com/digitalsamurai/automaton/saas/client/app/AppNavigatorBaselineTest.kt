@@ -86,29 +86,62 @@ internal class AppNavigatorBaselineTest {
     }
 
     @Test
+    @DisplayName("Open и deep link restore используют один typed back stack и общий path codec")
+    fun unifiedOpenAndRestoreFlow() = runComposeUiTest {
+        val navigator = installNavigator()
+
+        // Открываем экран обычным API и получаем path текущего состояния
+        runOnIdle { navigator.open(ArgumentsScreen, ArgumentsScreen.Args("42")) }
+        lateinit var path: String
+        runOnIdle {
+            path = navigator.currentPath()
+            assertEquals(
+                listOf(StartArgs, ArgumentsScreen.Args("42")),
+                testRegistry.decodeBackStack(path),
+            )
+        }
+
+        // Меняем корень и восстанавливаем исходную цепочку через тот же navigator
+        runOnIdle { navigator.openAsNewRoot(ReplacementRootScreen) }
+        runOnIdle { navigator.restore(path) }
+        runOnIdle {
+            assertRoutes(navigator, StartScreen, ArgumentsScreen)
+            assertEquals(listOf(StartArgs, ArgumentsScreen.Args("42")), navigator.backStack.toList())
+        }
+
+        // Проверяем, что ошибка разбора не изменяет текущий back stack частично
+        runOnIdle {
+            val beforeFailure = navigator.backStack.toList()
+            val failure = runCatching { navigator.restore("unknown") }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException)
+            assertEquals(beforeFailure, navigator.backStack.toList())
+        }
+    }
+
+    @Test
     @DisplayName("Навигация сохраняет порядок экранов, аргументы, возврат назад и замену корня")
     fun backStackBaseline() = runComposeUiTest {
         val navigator = installNavigator()
 
         // Проверяем начальный экран и последовательное открытие экранов
         runOnIdle { assertRoutes(navigator, StartScreen) }
-        runOnIdle { navigator.navigate(PlainScreen) }
+        runOnIdle { navigator.open(PlainScreen) }
         runOnIdle { assertRoutes(navigator, StartScreen, PlainScreen) }
-        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("first")) }
-        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("second")) }
+        runOnIdle { navigator.open(ArgumentsScreen, ArgumentsScreen.Args("first")) }
+        runOnIdle { navigator.open(ArgumentsScreen, ArgumentsScreen.Args("second")) }
         runOnIdle {
             assertRoutes(navigator, StartScreen, PlainScreen, ArgumentsScreen, ArgumentsScreen)
             assertEquals(listOf("args:first", "args:second"), ViewModelRegistry.created.filter { it.startsWith("args:") })
         }
 
         // Возвращаемся к выбранному экрану и заменяем весь стек новым корнем
-        runOnIdle { navigator.navigateBack(PlainScreen) }
+        runOnIdle { navigator.close(PlainScreen) }
         runOnIdle { assertRoutes(navigator, StartScreen, PlainScreen) }
-        runOnIdle { navigator.navigateToNewRoot(ReplacementRootScreen) }
+        runOnIdle { navigator.openAsNewRoot(ReplacementRootScreen) }
         runOnIdle { assertRoutes(navigator, ReplacementRootScreen) }
 
         // Фиксируем текущее поведение: Back на корневом экране очищает стек
-        runOnIdle { navigator.navigateBack() }
+        runOnIdle { navigator.close() }
         runOnIdle { assertRoutes(navigator) }
     }
 
@@ -119,7 +152,7 @@ internal class AppNavigatorBaselineTest {
         val navigator = installNavigator(recomposition)
 
         // Открываем экран и запускаем рекомпозицию без смены destination
-        runOnIdle { navigator.navigate(PlainScreen) }
+        runOnIdle { navigator.open(PlainScreen) }
         lateinit var plainViewModel: TrackedViewModel
         runOnIdle {
             plainViewModel = ViewModelRegistry.instances.getValue("plain")
@@ -132,14 +165,14 @@ internal class AppNavigatorBaselineTest {
         }
 
         // Открываем один тип экрана с разными аргументами и удаляем верхний destination
-        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("first")) }
-        runOnIdle { navigator.navigate(ArgumentsScreen, ArgumentsScreen.Args("second")) }
+        runOnIdle { navigator.open(ArgumentsScreen, ArgumentsScreen.Args("first")) }
+        runOnIdle { navigator.open(ArgumentsScreen, ArgumentsScreen.Args("second")) }
         lateinit var secondViewModel: TrackedViewModel
         runOnIdle {
             secondViewModel = ViewModelRegistry.instances.getValue("args:second")
             assertFalse(ViewModelRegistry.instances.getValue("args:first").isCleared)
         }
-        runOnIdle { navigator.navigateBack() }
+        runOnIdle { navigator.close() }
         waitUntil(timeoutMillis = 5_000) { secondViewModel.isCleared }
         runOnIdle {
             assertFalse(ViewModelRegistry.instances.getValue("args:first").isCleared)
@@ -147,7 +180,7 @@ internal class AppNavigatorBaselineTest {
         }
 
         // Заменяем корень и проверяем очистку оставшихся ViewModel
-        runOnIdle { navigator.navigateToNewRoot(ReplacementRootScreen) }
+        runOnIdle { navigator.openAsNewRoot(ReplacementRootScreen) }
         waitUntil(timeoutMillis = 5_000) {
             plainViewModel.isCleared && ViewModelRegistry.instances.getValue("args:first").isCleared
         }
