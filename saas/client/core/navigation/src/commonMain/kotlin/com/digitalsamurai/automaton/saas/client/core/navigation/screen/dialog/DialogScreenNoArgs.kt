@@ -4,20 +4,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.Dialog
+import androidx.navigation3.scene.DialogSceneStrategy
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenEvents
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenResult
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenState
+import kotlinx.serialization.KSerializer
 
-public abstract class DialogScreenNoArgs<STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : DialogScreenActions, RESULT : ScreenResult> :
-    ScreenNoArgs<STATE, EVENTS, ACTIONS, RESULT>() {
+public abstract class DialogScreenNoArgs<
+    ARGS : ScreenArgs,
+    STATE : ScreenState,
+    EVENTS : ScreenEvents,
+    ACTIONS : DialogScreenActions,
+    RESULT : ScreenResult,
+    >(
+    argsType: kotlin.reflect.KClass<ARGS>,
+    argsSerializer: KSerializer<ARGS>,
+    noArgs: ARGS,
+) : ScreenNoArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsType, argsSerializer, noArgs) {
+
+    override val navEntryMetadata: Map<String, Any> = DialogSceneStrategy.dialog()
 
     @Composable
     override fun NavToScreen(
+        args: ARGS,
         appNavigator: AppNavigator,
-        actionBar: @Composable ((@Composable ((Modifier) -> Unit)) -> Unit),
+        actionBar: @Composable (@Composable (modifier: Modifier) -> Unit) -> Unit,
     ) {
         val viewModel = makeViewModel()
 
@@ -28,8 +42,6 @@ public abstract class DialogScreenNoArgs<STATE : ScreenState, EVENTS : ScreenEve
         }
 
         val state = viewModel.state.collectAsState().value
-        Dialog(onDismissRequest = viewModel.getActions()::onDismiss) {
-            Screen(state, viewModel.getActions())
-        }
+        Screen(state, viewModel.getActions())
     }
 }

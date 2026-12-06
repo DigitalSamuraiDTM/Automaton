@@ -6,9 +6,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.logging.Logger
 import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
+import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,9 +16,24 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
+import kotlin.reflect.KClass
 
-public abstract class ScreenNoArgs<STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : ScreenActions, RESULT : ScreenResult> :
-    BaseScreen<STATE, EVENTS, ACTIONS, RESULT>(), BreadcrumbsScreen {
+public abstract class ScreenNoArgs<
+    ARGS : ScreenArgs,
+    STATE : ScreenState,
+    EVENTS : ScreenEvents,
+    ACTIONS : ScreenActions,
+    RESULT : ScreenResult,
+    >(
+    override val argsType: KClass<ARGS>,
+    override val argsSerializer: KSerializer<ARGS>,
+    public val noArgs: ARGS,
+) : BaseScreen<ARGS, STATE, EVENTS, ACTIONS, RESULT>(), BreadcrumbsScreen {
+
+    public val noArgsNavigationRoute: String get() = getNavigationRoute(noArgs)
+
+    final override fun getNavigationRoute(args: ARGS): String = screenName
 
     @Composable
     public abstract fun makeViewModel(): ViewModelNoArgs<STATE, EVENTS, ACTIONS>
@@ -26,8 +41,18 @@ public abstract class ScreenNoArgs<STATE : ScreenState, EVENTS : ScreenEvents, A
     @Composable
     public open fun ActionBarContent(state: STATE, actions: ACTIONS, modifier: Modifier): Unit = Unit
 
+    /** Отображает экран, используя принадлежащий ему пустой экземпляр аргументов. */
     @Composable
     public open fun NavToScreen(
+        appNavigator: AppNavigator,
+        actionBar: @Composable (@Composable (modifier: Modifier) -> Unit) -> Unit,
+    ) {
+        NavToScreen(noArgs, appNavigator, actionBar)
+    }
+
+    @Composable
+    override fun NavToScreen(
+        args: ARGS,
         appNavigator: AppNavigator,
         actionBar: @Composable (@Composable (modifier: Modifier) -> Unit) -> Unit,
     ) {

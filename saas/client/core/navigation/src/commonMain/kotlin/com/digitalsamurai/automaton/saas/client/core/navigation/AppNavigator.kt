@@ -1,142 +1,138 @@
 package com.digitalsamurai.automaton.saas.client.core.navigation
 
-import androidx.navigation.NavHostController
+import androidx.compose.runtime.snapshotFlow
+import androidx.navigation3.runtime.NavBackStack
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BreadcrumbsScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenResult
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenNoArgs
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenWithArgs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import org.jetbrains.compose.resources.StringResource
 
 /**
- * TODO: результат может никогда не дойти и мы встанем в бесконечный suspend, если экран его не передаст
- *   Надо обязать экраны обязательно передавать результат при навигации
+ * TODO: результат может никогда не дойти и мы встанем в бесконечный suspend, если экран его не передаст.
+ * Надо обязать экраны обязательно передавать результат при навигации.
  */
 public class AppNavigator(
-    public val navHostController: NavHostController,
-    public val screens: Set<BaseScreen<*, *, *, *>>,
+    public val backStack: NavBackStack<ScreenArgs>,
+    public val registry: ScreenRegistry,
     public val globalResultProvider: GlobalResultProvider,
+    public val deepLinkScheme: String,
+    public val deepLinkAuthority: String,
 ) {
 
-    public fun navigateToNewRoot(rootScreen: BaseRootScreen<*, *, *>) {
-        navHostController.navigate(rootScreen.screenRoute) {
-            popUpTo(0) { inclusive = true }
+    /** Открывает экран с принадлежащими ему пустыми аргументами. */
+    public fun open(screen: ScreenNoArgs<*, *, *, *, *>) {
+        ensureRegistered(screen, screen.noArgs)
+        backStack.add(screen.noArgs)
+    }
+
+    /** Открывает экран с аргументами. */
+    public fun <T : ScreenArgs> open(screen: ScreenWithArgs<T, *, *, *, *>, args: T) {
+        ensureRegistered(screen, args)
+        backStack.add(args)
+    }
+
+    /** Открывает экран и ожидает его типизированный результат. */
+    public suspend inline fun <reified R : ScreenResult> open(
+        screen: ScreenNoArgs<*, *, *, *, R>,
+        onResult: (R) -> Unit,
+    ) {
+        open(screen)
+        val result = globalResultProvider.listen().filterIsInstance<R>().first()
+        onResult(result)
+    }
+
+    /** Открывает экран с аргументами и ожидает его типизированный результат. */
+    public suspend inline fun <T : ScreenArgs, reified R : ScreenResult> open(
+        screen: ScreenWithArgs<T, *, *, *, R>,
+        args: T,
+        onResult: (R) -> Unit,
+    ) {
+        open(screen, args)
+        val result = globalResultProvider.listen().filterIsInstance<R>().first()
+        onResult(result)
+    }
+
+    /** Заменяет весь back stack новым корневым экраном. */
+    public fun openAsNewRoot(rootScreen: BaseRootScreen<*, *, *, *>) {
+        restore(listOf(rootScreen.noArgs))
+    }
+
+    /** Атомарно заменяет back stack после проверки всех зарегистрированных ARGS. */
+    public fun restore(args: List<ScreenArgs>) {
+        args.forEach { item ->
+            require(registry.screenByArgs(item) != null) {
+                "No screen registered for ${item::class}"
+            }
         }
-        (rootScreen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+        backStack.clear()
+        backStack.addAll(args)
     }
 
-    public fun navigate(screen: ScreenNoArgs<*, *, *, *>) {
-        navHostController.navigate(screen.screenRoute)
-        (screen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
+    /** Восстанавливает back stack из относительного deep link path через общий registry. */
+    public fun restore(path: String) {
+        restore(registry.decodeBackStack(path))
     }
 
-    /**
-     * Делает навигацию на экран с ожиданием результата
-     */
-    public suspend inline fun <reified R : ScreenResult> navigate(
-        screen: ScreenNoArgs<*, *, *, R>,
-        onResult: (R) -> Unit,
-    ) {
-        navHostController.currentBackStack
-        navHostController.navigate(screen.screenRoute)
-        (screen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
-        val result = globalResultProvider.listen().filterIsInstance<R>().first()
-        onResult(result)
+    /** @return относительный deep link path текущего back stack. */
+    public fun currentPath(): String = registry.encodeBackStack(backStack)
+
+    /** Восстанавливает back stack из полного URI через общий deep link resolver. */
+    public fun restoreDeepLink(uri: String) {
+        restore(registry.decodeDeepLink(uri))
     }
 
-    public suspend inline fun <reified R : ScreenResult> navigate(
-        screen: DialogScreenNoArgs<*, *, *, R>,
-        onResult: (R) -> Unit,
-    ) {
-        navHostController.navigate(screen.screenRoute)
-        (screen as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
-        val result = globalResultProvider.listen().filterIsInstance<R>().first()
-        onResult(result)
+    /** @return полный диплинк текущего back stack. */
+    public fun currentDeepLink(): String {
+        return registry.encodeDeepLink(backStack, deepLinkScheme, deepLinkAuthority)
     }
 
-    public fun <T : ScreenArgs> navigate(
-        screenWithArgs: DialogScreenWithArgs<T, *, *, *, *>,
-        args: T,
-    ) {
-        navHostController.navigate(screenWithArgs.getNavigationRoute(args))
-        (screenWithArgs as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
-    }
-
-    public suspend inline fun <T : ScreenArgs, reified R : ScreenResult> navigate(
-        screenWithArgs: DialogScreenWithArgs<T, *, *, *, R>,
-        args: T,
-        onResult: (R) -> Unit,
-    ) {
-        navHostController.navigate(screenWithArgs.getNavigationRoute(args))
-        (screenWithArgs as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
-        val result = globalResultProvider.listen().filterIsInstance<R>().first()
-        onResult(result)
-    }
-
-    public fun <T : ScreenArgs> navigate(screenWithArgs: ScreenWithArgs<T, *, *, *, *>, args: T) {
-        navHostController.navigate(screenWithArgs.getNavigationRoute(args))
-        (screenWithArgs as? BreadcrumbsScreen)?.let(::updateStackTopBreadcrumb)
-    }
-
-    // TODO этой функцией нельзя пользоваться. Мы предполагаем тут, что результат будет всегда какой-нибудь
-    //  Но это неправда, потому что если мы вызываем navigateBack в котором popBackStack, то он просто дропнет экраны
-    //  и ожидание результата зависнет в воздухе. Кажется, что результат не может быть частью обычного экрана (или может?)
-    //  Надо об этом будет еще раз подумать
-//    public suspend inline fun <T : ScreenArgs, reified R : ScreenResult> navigate(
-//        screenWithArgs: ScreenWithArgs<T, *, *, *, R>,
-//        args: T,
-//        onResult: (R) -> Unit
-//    ) {
-//        navHostController.navigate(screenWithArgs.getNavigationRoute(args))
-//        navHostController.currentBackStackEntry?.savedStateHandle?.set(
-//            SCREEN_BREADCRUMB_KEY,
-//            screenWithArgs.nameRes
-//        )
-//        val result = globalResultProvider.listen().filterIsInstance<R>().first()
-//        onResult(result)
-//    }
-
-    public fun navigateBack() {
-        navHostController.popBackStack()
-    }
-
-    public fun navigateBack(screen: BaseScreen<*, *, *, *>) {
-        navHostController.popBackStack(screen.screenRoute, false)
-    }
-
-    public fun findScreenByRoute(route: String): BaseScreen<*, *, *, *>? {
-        return screens.find { it.screenRoute == route }
+    /** Закрывает текущий экран, удаляя его ARGS из back stack. */
+    public fun close() {
+        backStack.removeLastOrNull()
     }
 
     /**
-     * Обновляет хлебную крошку на экране, который лежит в самом верху стека навигации
+     * Закрывает все экраны выше последнего экземпляра указанного экрана.
+     *
+     * @param screen экран, который должен остаться наверху back stack.
      */
-    public fun updateStackTopBreadcrumb(breadcrumbsScreen: BreadcrumbsScreen) {
-        navHostController.currentBackStackEntry?.savedStateHandle?.set(
-            BreadcrumbsScreen.BREADCRUMB_KEY,
-            breadcrumbsScreen.breadcrumbName,
-        )
+    public fun close(screen: BaseScreen<*, *, *, *, *>) {
+        val targetIndex = backStack.indexOfLast { args ->
+            registry.screenByArgs(args) == screen
+        }
+        if (targetIndex >= 0) {
+            while (backStack.size > targetIndex + 1) {
+                backStack.removeLastOrNull()
+            }
+        }
     }
 
-    /**
-     * @return пара route и ресурс
-     */
-    public fun observeBreadcrumbNames(): Flow<List<Pair<String, StringResource>>> {
-        return navHostController.currentBackStack.map { backstack ->
-            backstack.filter { it.destination.route != null }
-                .mapNotNull { entry ->
-                    entry.savedStateHandle.get<StringResource>(BreadcrumbsScreen.BREADCRUMB_KEY)?.let {
-                        Pair(entry.destination.route!!, it)
-                    }
+    public fun findScreenByRoute(route: String): BaseScreen<*, *, *, *, *>? {
+        return registry.screenByRoute(route)
+    }
+
+    /** @return пары route и ресурс для текущего типизированного back stack. */
+    public fun observeBreadcrumbNames(): Flow<List<Pair<String, String>>> {
+        return snapshotFlow { backStack.toList() }.map { argsList ->
+            argsList.mapNotNull { args ->
+                val screen = registry.screenByArgs(args) ?: return@mapNotNull null
+                registry.breadcrumbName(screen)?.let { breadcrumbName ->
+                    screen.screenRoute to breadcrumbName
                 }
+            }
+        }
+    }
+
+    private fun ensureRegistered(screen: BaseScreen<*, *, *, *, *>, args: ScreenArgs) {
+        require(registry.screenByArgs(args) == screen) {
+            "Arguments ${args::class} do not belong to the registered ${screen.screenName}"
         }
     }
 }
