@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.Dialog
+import androidx.navigation3.scene.DialogSceneStrategy
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenEvents
@@ -25,6 +25,8 @@ public abstract class DialogScreenNoArgs<
     noArgs: ARGS,
 ) : ScreenNoArgs<ARGS, STATE, EVENTS, ACTIONS, RESULT>(argsType, argsSerializer, noArgs) {
 
+    override val navEntryMetadata: Map<String, Any> = DialogSceneStrategy.dialog()
+
     @Composable
     override fun NavToScreen(
         args: ARGS,
@@ -40,8 +42,6 @@ public abstract class DialogScreenNoArgs<
         }
 
         val state = viewModel.state.collectAsState().value
-        Dialog(onDismissRequest = viewModel.getActions()::onDismiss) {
-            Screen(state, viewModel.getActions())
-        }
+        Screen(state, viewModel.getActions())
     }
 }

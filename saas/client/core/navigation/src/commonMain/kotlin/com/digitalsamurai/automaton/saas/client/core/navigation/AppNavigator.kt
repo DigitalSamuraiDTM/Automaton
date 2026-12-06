@@ -8,11 +8,11 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArg
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenResult
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import org.jetbrains.compose.resources.StringResource
 
 /**
  * TODO: результат может никогда не дойти и мы встанем в бесконечный suspend, если экран его не передаст.
@@ -22,6 +22,8 @@ public class AppNavigator(
     public val backStack: NavBackStack<ScreenArgs>,
     public val registry: ScreenRegistry,
     public val globalResultProvider: GlobalResultProvider,
+    public val deepLinkScheme: String,
+    public val deepLinkAuthority: String,
 ) {
 
     /** Открывает экран с принадлежащими ему пустыми аргументами. */
@@ -81,6 +83,16 @@ public class AppNavigator(
     /** @return относительный deep link path текущего back stack. */
     public fun currentPath(): String = registry.encodeBackStack(backStack)
 
+    /** Восстанавливает back stack из полного URI через общий deep link resolver. */
+    public fun restoreDeepLink(uri: String) {
+        restore(registry.decodeDeepLink(uri))
+    }
+
+    /** @return полный диплинк текущего back stack. */
+    public fun currentDeepLink(): String {
+        return registry.encodeDeepLink(backStack, deepLinkScheme, deepLinkAuthority)
+    }
+
     /** Закрывает текущий экран, удаляя его ARGS из back stack. */
     public fun close() {
         backStack.removeLastOrNull()
@@ -107,7 +119,7 @@ public class AppNavigator(
     }
 
     /** @return пары route и ресурс для текущего типизированного back stack. */
-    public fun observeBreadcrumbNames(): Flow<List<Pair<String, StringResource>>> {
+    public fun observeBreadcrumbNames(): Flow<List<Pair<String, String>>> {
         return snapshotFlow { backStack.toList() }.map { argsList ->
             argsList.mapNotNull { args ->
                 val screen = registry.screenByArgs(args) ?: return@mapNotNull null

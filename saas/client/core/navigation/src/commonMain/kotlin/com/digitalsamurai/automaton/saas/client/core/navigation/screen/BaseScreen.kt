@@ -3,16 +3,12 @@ package com.digitalsamurai.automaton.saas.client.core.navigation.screen
 import androidx.compose.runtime.Composable
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationStrategy
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.reflect.KClass
 
-/**
- * Презентация базового экрана и принадлежащих ему навигационных аргументов.
- */
+/** Презентация базового экрана и принадлежащих ему навигационных аргументов. */
 public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS : ScreenEvents, ACTIONS : ScreenActions, RESULT : ScreenResult> {
 
     /** Стабильное имя экрана в навигационном URI. */
@@ -25,6 +21,9 @@ public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS 
     public abstract val argsSerializer: KSerializer<ARGS>
 
     public open val screenRoute: String get() = screenName
+
+    /** Metadata, передаваемая в NavEntry этого экрана. */
+    public open val navEntryMetadata: Map<String, Any> get() = emptyMap()
 
     /**
      * Формирует строковый route с аргументами экрана.
@@ -40,25 +39,33 @@ public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS 
      * Кодирует аргументы экрана для строкового представления.
      *
      * @param args аргументы открываемого экрана.
-     * @return сериализованные аргументы.
+     * @return Base64 URL-safe сериализованные аргументы.
      */
     @OptIn(ExperimentalEncodingApi::class)
     public fun encodeArgs(args: ARGS): String {
         val encodedJsonArgs = Json.encodeToString(argsSerializer, args)
-        return Base64.encode(encodedJsonArgs.encodeToByteArray())
+        return Base64.UrlSafe.encode(encodedJsonArgs.encodeToByteArray())
     }
 
     /**
      * Восстанавливает аргументы из строкового представления.
      *
-     * @param value сериализованные аргументы.
+     * @param value Base64 URL-safe сериализованные аргументы.
      * @return аргументы этого экрана.
+     * @throws IllegalArgumentException при повреждённых или чрезмерно длинных аргументах.
      */
     @OptIn(ExperimentalEncodingApi::class)
     public fun decodeArgs(value: String): ARGS {
-        val decodedBase64 = Base64.decode(value)
-        val json = Json { ignoreUnknownKeys = true }
-        return json.decodeFromString(argsSerializer, decodedBase64.decodeToString())
+        require(value.length <= MAX_ENCODED_ARGS_LENGTH) {
+            "Arguments for $screenName exceed $MAX_ENCODED_ARGS_LENGTH characters"
+        }
+        try {
+            val decodedBase64 = Base64.UrlSafe.decode(value)
+            val json = Json { ignoreUnknownKeys = true }
+            return json.decodeFromString(argsSerializer, decodedBase64.decodeToString())
+        } catch (exception: IllegalArgumentException) {
+            throw IllegalArgumentException("Invalid arguments for $screenName", exception)
+        }
     }
 
     /** Отображает экран с переданными аргументами. */
@@ -73,4 +80,8 @@ public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS 
     public abstract fun Screen(state: STATE, actions: ACTIONS)
 
     public abstract suspend fun events(event: EVENTS, actions: ACTIONS, appNavigator: AppNavigator)
+
+    public companion object {
+        public const val MAX_ENCODED_ARGS_LENGTH: Int = 16_384
+    }
 }

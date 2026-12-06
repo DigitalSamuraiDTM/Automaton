@@ -5,14 +5,16 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.material3.Text
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
-import automaton.saas.client.app.generated.resources.Res
-import automaton.saas.client.app.generated.resources.home
 import com.digitalsamurai.automaton.saas.client.core.logging.LoggerFactory
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.GlobalResultProvider
@@ -21,7 +23,6 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.ScreenRegistry
 import com.digitalsamurai.automaton.saas.client.core.navigation.rememberScreenBackStack
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenActions
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenEvents
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
@@ -29,10 +30,14 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenSta
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ViewModelNoArgs
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ViewModelWithArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenActions
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenNoArgs
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.dialog.DialogScreenWithArgs
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.PolymorphicSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.jetbrains.compose.resources.StringResource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -65,7 +70,7 @@ internal class AppNavigatorBaselineTest {
 
     @Test
     @DisplayName("Registry связывает экран с именем, ARGS, metadata и polymorphic serializer")
-    fun screenRegistryBaseline() {
+    fun screenRegistryBaseline() = runBlocking {
         val args = ArgumentsScreen.Args("42")
 
         // Проверяем все направления lookup и метаданные экранов
@@ -77,7 +82,11 @@ internal class AppNavigatorBaselineTest {
         assertTrue(testRegistry.isRoot(StartScreen))
         assertFalse(testRegistry.isRoot(PlainScreen))
         assertFalse(testRegistry.isDialog(ArgumentsScreen))
-        assertEquals(StartScreen.breadcrumbName, testRegistry.breadcrumbName(StartScreen))
+        assertTrue(testRegistry.isDialog(TestDialogScreen))
+        assertTrue(testRegistry.isDialog(DialogArgumentsScreen))
+        assertTrue(TestDialogScreen.navEntryMetadata.isNotEmpty())
+        assertTrue(DialogArgumentsScreen.navEntryMetadata.isNotEmpty())
+        assertEquals(StartScreen.breadcrumbName(), testRegistry.breadcrumbName(StartScreen))
 
         // Проверяем сериализацию ARGS через модуль, собранный registry
         val json = Json { serializersModule = testRegistry.serializersModule }
@@ -87,36 +96,65 @@ internal class AppNavigatorBaselineTest {
     }
 
     @Test
-    @DisplayName("Open и deep link restore используют один typed back stack и общий path codec")
+    @DisplayName("Open и deep link restore используют один typed back stack и общий URI codec")
     fun unifiedOpenAndRestoreFlow() = runComposeUiTest {
         val navigator = installNavigator()
+        val args = ArgumentsScreen.Args("request/42?# Привет")
 
-        // Открываем экран обычным API и получаем path текущего состояния
-        runOnIdle { navigator.open(ArgumentsScreen, ArgumentsScreen.Args("42")) }
-        lateinit var path: String
+        // Открываем экран обычным API и получаем URI текущего состояния
+        runOnIdle { navigator.open(ArgumentsScreen, args) }
+        lateinit var deepLink: String
         runOnIdle {
-            path = navigator.currentPath()
-            assertEquals(
-                listOf(StartArgs, ArgumentsScreen.Args("42")),
-                testRegistry.decodeBackStack(path),
-            )
+            val path = navigator.currentPath()
+            deepLink = navigator.currentDeepLink()
+            assertEquals(listOf(StartArgs, args), testRegistry.decodeBackStack(path))
+            assertEquals(listOf(StartArgs, args), testRegistry.decodeDeepLink(deepLink))
+            assertTrue(deepLink.startsWith("app://automaton/"))
         }
 
-        // Меняем корень и восстанавливаем исходную цепочку через тот же navigator
+        // Меняем корень и восстанавливаем исходную цепочку через полный URI
         runOnIdle { navigator.openAsNewRoot(ReplacementRootScreen) }
-        runOnIdle { navigator.restore(path) }
+        runOnIdle { navigator.restoreDeepLink(deepLink) }
         runOnIdle {
             assertRoutes(navigator, StartScreen, ArgumentsScreen)
-            assertEquals(listOf(StartArgs, ArgumentsScreen.Args("42")), navigator.backStack.toList())
+            assertEquals(listOf(StartArgs, args), navigator.backStack.toList())
         }
 
-        // Проверяем, что ошибка разбора не изменяет текущий back stack частично
+        // Проверяем, что невалидные URI не изменяют текущий back stack частично
         runOnIdle {
             val beforeFailure = navigator.backStack.toList()
-            val failure = runCatching { navigator.restore("unknown") }.exceptionOrNull()
-            assertTrue(failure is IllegalArgumentException)
+            val failures = listOf(
+                runCatching { navigator.restoreDeepLink("unknown") }.exceptionOrNull(),
+                runCatching { navigator.restoreDeepLink("app://automaton/arguments/%%%") }.exceptionOrNull(),
+                runCatching {
+                    val oversized = "a".repeat(BaseScreen.MAX_ENCODED_ARGS_LENGTH + 1)
+                    navigator.restoreDeepLink("app://automaton/arguments/$oversized")
+                }.exceptionOrNull(),
+            )
+            failures.forEach { failure -> assertTrue(failure is IllegalArgumentException) }
             assertEquals(beforeFailure, navigator.backStack.toList())
         }
+    }
+
+    @Test
+    @DisplayName("Dialogs отображаются через scene metadata и закрываются независимо друг от друга")
+    fun dialogSceneLifecycle() = runComposeUiTest {
+        val navigator = installNavigator()
+
+        // Открываем обычный dialog, а затем dialog с аргументами поверх него
+        runOnIdle { navigator.open(TestDialogScreen) }
+        onNodeWithTag("dialog").assertIsDisplayed()
+        runOnIdle { navigator.open(DialogArgumentsScreen, DialogArgumentsScreen.Args("payload")) }
+        onNodeWithTag("dialog_arguments").assertIsDisplayed()
+
+        // Закрываем верхний dialog и проверяем сохранение предыдущего
+        runOnIdle { navigator.close() }
+        onNodeWithTag("dialog_arguments").assertDoesNotExist()
+        onNodeWithTag("dialog").assertIsDisplayed()
+
+        // Закрываем оставшийся dialog
+        runOnIdle { navigator.close() }
+        onNodeWithTag("dialog").assertDoesNotExist()
     }
 
     @Test
@@ -132,18 +170,28 @@ internal class AppNavigatorBaselineTest {
         runOnIdle { navigator.open(ArgumentsScreen, ArgumentsScreen.Args("second")) }
         runOnIdle {
             assertRoutes(navigator, StartScreen, PlainScreen, ArgumentsScreen, ArgumentsScreen)
+            assertBreadcrumbs(navigator, StartScreen, PlainScreen, ArgumentsScreen, ArgumentsScreen)
             assertEquals(listOf("args:first", "args:second"), ViewModelRegistry.created.filter { it.startsWith("args:") })
         }
 
         // Возвращаемся к выбранному экрану и заменяем весь стек новым корнем
         runOnIdle { navigator.close(PlainScreen) }
-        runOnIdle { assertRoutes(navigator, StartScreen, PlainScreen) }
+        runOnIdle {
+            assertRoutes(navigator, StartScreen, PlainScreen)
+            assertBreadcrumbs(navigator, StartScreen, PlainScreen)
+        }
         runOnIdle { navigator.openAsNewRoot(ReplacementRootScreen) }
-        runOnIdle { assertRoutes(navigator, ReplacementRootScreen) }
+        runOnIdle {
+            assertRoutes(navigator, ReplacementRootScreen)
+            assertBreadcrumbs(navigator, ReplacementRootScreen)
+        }
 
         // Фиксируем текущее поведение: Back на корневом экране очищает стек
         runOnIdle { navigator.close() }
-        runOnIdle { assertRoutes(navigator) }
+        runOnIdle {
+            assertRoutes(navigator)
+            assertBreadcrumbs(navigator)
+        }
     }
 
     @Test
@@ -201,6 +249,8 @@ internal class AppNavigatorBaselineTest {
                     backStack = backStack,
                     registry = testRegistry,
                     globalResultProvider = globalResultProvider,
+                    deepLinkScheme = "app",
+                    deepLinkAuthority = "automaton",
                 )
             }
             Navigation(
@@ -210,6 +260,13 @@ internal class AppNavigatorBaselineTest {
             )
         }
         return navigator
+    }
+
+    private fun assertBreadcrumbs(navigator: AppNavigator, vararg expected: BaseScreen<*, *, *, *, *>) {
+        val actual = runBlocking {
+            navigator.observeBreadcrumbNames().first().map { it.first }
+        }
+        assertEquals(expected.map { it.screenRoute }, actual)
     }
 
     private fun assertRoutes(navigator: AppNavigator, vararg expected: BaseScreen<*, *, *, *, *>) {
@@ -222,7 +279,7 @@ internal class AppNavigatorBaselineTest {
 
 private class TestState : ScreenState()
 private abstract class TestEvents : ScreenEvents()
-private interface TestActions : ScreenActions
+private interface TestActions : DialogScreenActions
 
 private interface TrackedViewModel {
     val isCleared: Boolean
@@ -246,6 +303,8 @@ private class TrackingViewModel(
     }
 
     override fun initialState(): TestState = TestState()
+
+    override fun onDismiss() = Unit
 
     override fun onCleared() {
         isCleared = true
@@ -273,6 +332,8 @@ private class TrackingArgsViewModel(
 
     override fun initialState(): TestState = TestState()
 
+    override fun onDismiss() = Unit
+
     override fun onCleared() {
         isCleared = true
         super.onCleared()
@@ -288,7 +349,10 @@ private object StartScreen : BaseRootScreen<StartArgs, TestState, TestEvents, Te
     StartArgs,
 ) {
     override val screenName = "start"
-    override val breadcrumbName: StringResource = Res.string.home
+//    override fun
+    override suspend fun breadcrumbName(): String {
+        return "home"
+    }
 
     @Composable
     override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("start") }
@@ -308,7 +372,7 @@ private object PlainScreen : ScreenNoArgs<PlainArgs, TestState, TestEvents, Test
     PlainArgs,
 ) {
     override val screenName = "plain"
-    override val breadcrumbName: StringResource = Res.string.home
+    override suspend fun breadcrumbName(): String = "home"
 
     @Composable
     override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("plain") }
@@ -327,7 +391,7 @@ private object ArgumentsScreen : ScreenWithArgs<ArgumentsScreen.Args, TestState,
     data class Args(val value: String) : ScreenArgs()
 
     override val screenName = "arguments"
-    override val breadcrumbName: StringResource = Res.string.home
+    override suspend fun breadcrumbName(): String = "home"
 
     @Composable
     override fun makeViewModelWithArgs(args: Args): TrackingArgsViewModel {
@@ -349,7 +413,7 @@ private object ReplacementRootScreen : BaseRootScreen<ReplacementArgs, TestState
     ReplacementArgs,
 ) {
     override val screenName = "replacement"
-    override val breadcrumbName: StringResource = Res.string.home
+    override suspend fun breadcrumbName(): String = "home"
 
     @Composable
     override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("replacement") }
@@ -360,11 +424,71 @@ private object ReplacementRootScreen : BaseRootScreen<ReplacementArgs, TestState
     override fun Screen(state: TestState, actions: TestActions) = Unit
 }
 
+@Serializable
+private data object TestDialogArgs : ScreenArgs()
+
+private object TestDialogScreen : DialogScreenNoArgs<TestDialogArgs, TestState, TestEvents, TestActions, Nothing>(
+    TestDialogArgs::class,
+    TestDialogArgs.serializer(),
+    TestDialogArgs,
+) {
+    override val screenName = "dialog"
+    override suspend fun breadcrumbName(): String = "home"
+
+    @Composable
+    override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("dialog") }
+
+    override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
+
+    @Composable
+    override fun Screen(state: TestState, actions: TestActions) {
+        Text(text = "Dialog", modifier = Modifier.testTag("dialog"))
+    }
+}
+
+private class DialogArgumentsViewModel(
+    args: DialogArgumentsScreen.Args,
+) : ViewModelWithArgs<DialogArgumentsScreen.Args, TestState, TestEvents, TestActions>(
+    loggerFactory = LoggerFactory(),
+    name = "dialog:${args.value}",
+    args = args,
+), TestActions {
+    override fun initialState(): TestState = TestState()
+
+    override fun onDismiss() = Unit
+}
+
+private object DialogArgumentsScreen :
+    DialogScreenWithArgs<DialogArgumentsScreen.Args, TestState, TestEvents, TestActions, Nothing>(
+        Args::class,
+        Args.serializer(),
+    ) {
+    @Serializable
+    data class Args(val value: String) : ScreenArgs()
+
+    override val screenName = "dialog_arguments"
+    override suspend fun breadcrumbName(): String = "home"
+
+    @Composable
+    override fun makeViewModelWithArgs(args: Args): DialogArgumentsViewModel {
+        return viewModel { DialogArgumentsViewModel(args) }
+    }
+
+    override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
+
+    @Composable
+    override fun Screen(state: TestState, actions: TestActions) {
+        Text(text = "Dialog arguments", modifier = Modifier.testTag("dialog_arguments"))
+    }
+}
+
 private val testScreens: Set<BaseScreen<*, *, *, *, *>> = setOf(
     StartScreen,
     PlainScreen,
     ArgumentsScreen,
     ReplacementRootScreen,
+    TestDialogScreen,
+    DialogArgumentsScreen,
 )
 
 private val testRegistry = ScreenRegistry(testScreens)

@@ -1,10 +1,13 @@
 package com.digitalsamurai.automaton.saas.client.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
@@ -20,6 +23,10 @@ public fun Navigation(
             modifier = modifier,
             backStack = appNavigator.backStack,
             onBack = { appNavigator.close() },
+            sceneStrategies = listOf(
+                remember { DialogSceneStrategy() },
+                remember { SinglePaneSceneStrategy() },
+            ),
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
@@ -52,7 +59,10 @@ private fun <ARGS : ScreenArgs> createNavEntry(
     }
     @Suppress("UNCHECKED_CAST")
     val typedArgs = args as ARGS
-    return NavEntry(key = args) {
+    return NavEntry(
+        key = args,
+        metadata = screen.navEntryMetadata,
+    ) {
         screen.NavToScreen(typedArgs, appNavigator, actionBar)
     }
 }

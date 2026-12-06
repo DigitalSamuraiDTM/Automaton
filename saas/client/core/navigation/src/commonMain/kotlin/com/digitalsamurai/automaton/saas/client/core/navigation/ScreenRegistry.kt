@@ -13,7 +13,6 @@ import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
-import org.jetbrains.compose.resources.StringResource
 import kotlin.reflect.KClass
 
 /** Единый источник связей между экранами, их ARGS, URI и serializers. */
@@ -123,6 +122,40 @@ public class ScreenRegistry(
         return result
     }
 
+    /**
+     * Формирует полный диплинк для последовательности экранов.
+     *
+     * @param args ARGS экранов.
+     * @param scheme схема URI.
+     * @param authority authority URI.
+     * @return полный диплинк.
+     */
+    public fun encodeDeepLink(
+        args: List<ScreenArgs>,
+        scheme: String,
+        authority: String,
+    ): String = "$scheme://$authority/${encodeBackStack(args)}"
+
+    /**
+     * Извлекает path из URI и декодирует его через общий registry.
+     * Проверка допустимых scheme и authority выполняется платформенным адаптером.
+     *
+     * @return полностью проверенная последовательность ARGS.
+     */
+    public fun decodeDeepLink(uri: String): List<ScreenArgs> {
+        return decodeBackStack(deepLinkPath(uri))
+    }
+
+    private fun deepLinkPath(uri: String): String {
+        val pathOnly = uri.substringBefore('#').substringBefore('?')
+        val schemeEnd = pathOnly.indexOf("://")
+        if (schemeEnd < 0) return pathOnly
+
+        val afterScheme = pathOnly.substring(schemeEnd + 3)
+        val pathStart = afterScheme.indexOf('/')
+        return if (pathStart < 0) "" else afterScheme.substring(pathStart + 1)
+    }
+
     /** @return true, если экран является корневым. */
     public fun isRoot(screen: BaseScreen<*, *, *, *, *>): Boolean = screen is BaseRootScreen<*, *, *, *>
 
@@ -132,8 +165,8 @@ public class ScreenRegistry(
     }
 
     /** @return ресурс breadcrumb экрана или null, если экран его не предоставляет. */
-    public fun breadcrumbName(screen: BaseScreen<*, *, *, *, *>): StringResource? {
-        return (screen as? BreadcrumbsScreen)?.breadcrumbName
+    public suspend fun breadcrumbName(screen: BaseScreen<*, *, *, *, *>): String? {
+        return (screen as? BreadcrumbsScreen)?.breadcrumbName()
     }
 }
 

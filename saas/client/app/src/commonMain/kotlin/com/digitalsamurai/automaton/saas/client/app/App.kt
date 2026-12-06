@@ -34,6 +34,8 @@ internal fun App() {
                 backStack = backStack,
                 registry = screenRegistry,
                 globalResultProvider = globalResultProvider,
+                deepLinkScheme = "app",
+                deepLinkAuthority = "automaton",
             )
         }
 
