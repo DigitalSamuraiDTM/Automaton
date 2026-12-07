@@ -20,8 +20,6 @@ public abstract class ScreenWithArgs<
     override val argsSerializer: KSerializer<ARGS>,
 ) : BaseScreen<ARGS, STATE, EVENTS, ACTIONS, RESULT>(), BreadcrumbsScreen {
 
-    override val screenRoute: String get() = "$screenName/{$ARG_KEY}"
-
     @Composable
     public abstract fun makeViewModelWithArgs(args: ARGS): ViewModelWithArgs<ARGS, STATE, EVENTS, ACTIONS>
 
@@ -55,5 +53,3 @@ public abstract class ViewModelWithArgs<ARGS : ScreenArgs, STATE : ScreenState, 
     private val name: String = "ViewModelWithArgs",
     protected open val args: ARGS,
 ) : ViewModelNoArgs<STATE, EVENTS, ACTIONS>(loggerFactory = loggerFactory, name = name)
-
-internal const val ARG_KEY = "arg"

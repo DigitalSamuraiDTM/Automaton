@@ -23,7 +23,6 @@ public class ScreenRegistry(
     public val screens: Set<BaseScreen<*, *, *, *, *>> = screens.toSet()
 
     private val screensByName: Map<String, BaseScreen<*, *, *, *, *>>
-    private val screensByRoute: Map<String, BaseScreen<*, *, *, *, *>>
     private val screensByArgsType: Map<KClass<out ScreenArgs>, BaseScreen<*, *, *, *, *>>
 
     /** Serializers всех зарегистрированных ARGS для сохранения типизированного back stack. */
@@ -33,15 +32,11 @@ public class ScreenRegistry(
         require(screens.map { it.screenName }.distinct().size == screens.size) {
             "Screen names must be unique"
         }
-        require(screens.map { it.screenRoute }.distinct().size == screens.size) {
-            "Screen routes must be unique"
-        }
         require(screens.map { it.argsType }.distinct().size == screens.size) {
             "Screen argument types must be unique"
         }
 
         screensByName = this.screens.associateBy { it.screenName }
-        screensByRoute = this.screens.associateBy { it.screenRoute }
         screensByArgsType = this.screens.associateBy { it.argsType }
         serializersModule = SerializersModule {
             polymorphic(NavKey::class) {
@@ -63,9 +58,6 @@ public class ScreenRegistry(
 
     /** @return экран с указанным стабильным именем или null. */
     public fun screenByName(screenName: String): BaseScreen<*, *, *, *, *>? = screensByName[screenName]
-
-    /** @return экран с указанным строковым route или null. */
-    public fun screenByRoute(screenRoute: String): BaseScreen<*, *, *, *, *>? = screensByRoute[screenRoute]
 
     /** @return экран, которому принадлежат указанные ARGS, или null. */
     public fun screenByArgs(args: ScreenArgs): BaseScreen<*, *, *, *, *>? = screensByArgsType[args::class]
@@ -164,7 +156,7 @@ public class ScreenRegistry(
         return screen is DialogScreenNoArgs<*, *, *, *, *> || screen is DialogScreenWithArgs<*, *, *, *, *>
     }
 
-    /** @return ресурс breadcrumb экрана или null, если экран его не предоставляет. */
+    /** @return название breadcrumb экрана или null, если экран его не предоставляет. */
     public suspend fun breadcrumbName(screen: BaseScreen<*, *, *, *, *>): String? {
         return (screen as? BreadcrumbsScreen)?.breadcrumbName()
     }

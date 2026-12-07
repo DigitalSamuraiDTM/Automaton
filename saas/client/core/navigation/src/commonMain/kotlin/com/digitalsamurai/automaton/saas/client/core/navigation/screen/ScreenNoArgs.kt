@@ -31,8 +31,6 @@ public abstract class ScreenNoArgs<
     public val noArgs: ARGS,
 ) : BaseScreen<ARGS, STATE, EVENTS, ACTIONS, RESULT>(), BreadcrumbsScreen {
 
-    public val noArgsNavigationRoute: String get() = getNavigationRoute(noArgs)
-
     final override fun getNavigationRoute(args: ARGS): String = screenName
 
     @Composable

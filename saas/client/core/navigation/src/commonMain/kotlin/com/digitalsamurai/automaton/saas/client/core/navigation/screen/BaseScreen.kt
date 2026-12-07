@@ -20,8 +20,6 @@ public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS 
     /** Serializer аргументов, принадлежащих этому экрану. */
     public abstract val argsSerializer: KSerializer<ARGS>
 
-    public open val screenRoute: String get() = screenName
-
     /** Metadata, передаваемая в NavEntry этого экрана. */
     public open val navEntryMetadata: Map<String, Any> get() = emptyMap()
 

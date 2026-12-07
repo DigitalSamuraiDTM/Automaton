@@ -115,17 +115,13 @@ public class AppNavigator(
         }
     }
 
-    public fun findScreenByRoute(route: String): BaseScreen<*, *, *, *, *>? {
-        return registry.screenByRoute(route)
-    }
-
-    /** @return пары route и ресурс для текущего типизированного back stack. */
+    /** @return пары стабильного имени экрана и breadcrumb для текущего типизированного back stack. */
     public fun observeBreadcrumbNames(): Flow<List<Pair<String, String>>> {
         return snapshotFlow { backStack.toList() }.map { argsList ->
             argsList.mapNotNull { args ->
                 val screen = registry.screenByArgs(args) ?: return@mapNotNull null
                 registry.breadcrumbName(screen)?.let { breadcrumbName ->
-                    screen.screenRoute to breadcrumbName
+                    screen.screenName to breadcrumbName
                 }
             }
         }

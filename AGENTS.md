@@ -71,6 +71,16 @@
 на акадамическую теорию и фундаментальную науку. Все проектируемые решения не должны браться из воздуха, а должны быть строго обоснованны теорией или практикой. Риски предлагаемых решений должны быть **всегда** 
 обозначены для проектировки дальнейших решений. 
 
+## Добавление экранов SaaS Client с Navigation 3
+
+- Экран объявляет вложенный `@Serializable Args : ScreenArgs()`, собственный `screenName` и `argsSerializer`.
+- Экран наследуется от подходящего `BaseScreen` и сам определяет `navEntryMetadata`, `Screen`, `State/Events/Actions` и breadcrumbs.
+- Экран регистрируется ровно один раз в `ScreenRegistry`; отдельные route-шаблоны, `NavHostController` и списки serializers не создаются.
+- Внутренняя навигация использует `AppNavigator.open(screen, args)` и не сериализует ARGS. URI-кодек нужен только для диплинков и внешнего строкового представления.
+- Для экрана без аргументов используется пустой `Args`, наследование от `ScreenNoArgs`/`BaseRootScreen` и `AppNavigator.open(screen)`.
+- ViewModel создаётся в scope текущего navigation destination через существующий `makeViewModel()`/`makeViewModelWithArgs()`; не переносить её в глобальный `single`.
+- Не возвращать Navigation 2 API: `NavHost`, `NavBackStackEntry`, `composable()`/`dialog()` и строковые route-шаблоны. Dialog определяется через metadata экрана и `DialogSceneStrategy`.
+
 ## Проверка по требованию
 
 При выполнении задачи выполняй проверку, связанную с запуском функционала исключительно по требованию в команде

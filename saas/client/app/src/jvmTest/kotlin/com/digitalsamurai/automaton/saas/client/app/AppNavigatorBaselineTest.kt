@@ -75,7 +75,7 @@ internal class AppNavigatorBaselineTest {
 
         // Проверяем все направления lookup и метаданные экранов
         assertSame(StartScreen, testRegistry.screenByName("start"))
-        assertSame(PlainScreen, testRegistry.screenByRoute("plain"))
+        assertSame(PlainScreen, testRegistry.screenByName("plain"))
         assertSame(ArgumentsScreen, testRegistry.screenByArgs(args))
         assertSame(ArgumentsScreen, testRegistry.screenByArgsType(ArgumentsScreen.Args::class))
         assertNull(testRegistry.screenByName("unknown"))
@@ -281,13 +281,13 @@ internal class AppNavigatorBaselineTest {
         val actual = runBlocking {
             navigator.observeBreadcrumbNames().first().map { it.first }
         }
-        assertEquals(expected.map { it.screenRoute }, actual)
+        assertEquals(expected.map { it.screenName }, actual)
     }
 
     private fun assertRoutes(navigator: AppNavigator, vararg expected: BaseScreen<*, *, *, *, *>) {
         assertEquals(
-            expected.map { it.screenRoute },
-            navigator.backStack.map { args -> testRegistry.screenByArgs(args)?.screenRoute },
+            expected.map { it.screenName },
+            navigator.backStack.map { args -> testRegistry.screenByArgs(args)?.screenName },
         )
     }
 }
