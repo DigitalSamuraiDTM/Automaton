@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="131" height="197" viewBox="0 0 131 197" fill="none">
+  <title>Automaton</title>
+  <g fill="#E8363E">
+    <rect x="5" y="0" width="3" height="98"/>
+    <rect x="40.5" y="0" width="3" height="60"/>
+    <rect x="87.5" y="0" width="3" height="62"/>
+    <rect x="123" y="0" width="3" height="98"/>
+  </g>
+  <g fill="#1C1C1C">
+    <path d="M52.5 49.64H55.5V96L22 119H18V80Z"/>
+    <path d="M78.5 49.64H75.5V96L109 119H113V80Z"/>
+    <path d="M.5 100.5 3.5 97.5H11.5L12.5 98.5V119H9.5V125H12.5V140.5L11.5 141.5H3.5L.5 138.5Z"/>
+    <path d="M130.5 100.5 127.5 97.5H119.5L118.5 98.5V119H121.5V125H118.5V140.5L119.5 141.5H127.5L130.5 138.5Z"/>
+    <path d="M17.5 125H23L26.5 149 38.5 159V176.71H35.5L17.5 160Z"/>
+    <path d="M113.5 125H108L104.5 149 92.5 159V176.71H95.5L113.5 160Z"/>
+    <path d="M43 163 55.5 173V193.12H52.5L43 184Z"/>
+    <path d="M88 163 75.5 173V193.12H78.5L88 184Z"/>
+  </g>
+  <g fill="#E8363E">
+    <circle cx="44.5" cy="133.5" r="10"/>
+    <circle cx="86.5" cy="133.5" r="10"/>
+  </g>
+</svg>
