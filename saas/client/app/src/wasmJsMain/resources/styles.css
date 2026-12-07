@@ -1,15 +1,11 @@
 :root {
     color-scheme: light dark;
     --boot-background: #ffffff;
-    --boot-accent: #5282ff;
-    --boot-track: #bfbfbf;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
         --boot-background: #2d2c33;
-        --boot-accent: #299fff;
-        --boot-track: #52515e;
     }
 }
 
@@ -48,14 +44,31 @@ body {
     z-index: 1;
 }
 
-.boot-loader__indicator {
-    width: 48px;
-    height: 48px;
-    box-sizing: border-box;
-    border: 4px solid var(--boot-track);
-    border-top-color: var(--boot-accent);
-    border-radius: 50%;
-    animation: boot-loader-spin 800ms linear infinite;
+.boot-loader__indicator,
+.boot-loader__icon {
+    width: 96px;
+    height: auto;
+}
+
+.boot-loader__icon {
+    display: none;
+}
+
+:root[data-loader-service="creator"] .boot-loader__icon--creator-light,
+:root[data-loader-service="grabber"] .boot-loader__icon--grabber-light {
+    display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-loader-service="creator"] .boot-loader__icon--creator-light,
+    :root[data-loader-service="grabber"] .boot-loader__icon--grabber-light {
+        display: none;
+    }
+
+    :root[data-loader-service="creator"] .boot-loader__icon--creator-dark,
+    :root[data-loader-service="grabber"] .boot-loader__icon--grabber-dark {
+        display: block;
+    }
 }
 
 html.app-ready #app {
@@ -68,19 +81,9 @@ html.app-ready #boot-loader {
     pointer-events: none;
 }
 
-@keyframes boot-loader-spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     #app,
     #boot-loader {
         transition: none;
-    }
-
-    .boot-loader__indicator {
-        animation: none;
     }
 }

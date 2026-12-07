@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="131" height="197" viewBox="0 0 131 197" fill="none">
+  <title>Automaton Creator loader</title>
+  <g fill="#E8363E">
+    <rect x="5" y="0" width="3" height="98">
+      <animate attributeName="height" values="98;98;49;98;98;49;98;98;49;98;98" keyTimes="0;0.015;0.055;0.13;0.28;0.325;0.39;0.69;0.74;0.82;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="0;0;49;0;0;49;0;0;49;0;0" keyTimes="0;0.015;0.055;0.13;0.28;0.325;0.39;0.69;0.74;0.82;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="40.5" y="0" width="3" height="60">
+      <animate attributeName="height" values="60;60;30;60;60;30;60;60;30;60;60" keyTimes="0;0.09;0.125;0.18;0.43;0.48;0.55;0.79;0.835;0.91;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="0;0;30;0;0;30;0;0;30;0;0" keyTimes="0;0.09;0.125;0.18;0.43;0.48;0.55;0.79;0.835;0.91;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="87.5" y="0" width="3" height="62">
+      <animate attributeName="height" values="62;62;31;62;62;31;62;62;31;62;62" keyTimes="0;0.04;0.10;0.19;0.32;0.36;0.43;0.61;0.675;0.76;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="0;0;31;0;0;31;0;0;31;0;0" keyTimes="0;0.04;0.10;0.19;0.32;0.36;0.43;0.61;0.675;0.76;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="123" y="0" width="3" height="98">
+      <animate attributeName="height" values="98;98;49;98;98;49;98;98;49;98;98" keyTimes="0;0.16;0.20;0.26;0.50;0.545;0.62;0.84;0.90;0.97;1" dur="3s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="0;0;49;0;0;49;0;0;49;0;0" keyTimes="0;0.16;0.20;0.26;0.50;0.545;0.62;0.84;0.90;0.97;1" dur="3s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+  <g fill="#F5F5F8">
+    <path d="M52.5 49.64H55.5V96L22 119H18V80Z"/>
+    <path d="M78.5 49.64H75.5V96L109 119H113V80Z"/>
+    <path d="M.5 100.5 3.5 97.5H11.5L12.5 98.5V119H9.5V125H12.5V140.5L11.5 141.5H3.5L.5 138.5Z"/>
+    <path d="M130.5 100.5 127.5 97.5H119.5L118.5 98.5V119H121.5V125H118.5V140.5L119.5 141.5H127.5L130.5 138.5Z"/>
+    <path d="M17.5 125H23L26.5 149 38.5 159V176.71H35.5L17.5 160Z"/>
+    <path d="M113.5 125H108L104.5 149 92.5 159V176.71H95.5L113.5 160Z"/>
+    <path d="M43 163 55.5 173V193.12H52.5L43 184Z"/>
+    <path d="M88 163 75.5 173V193.12H78.5L88 184Z"/>
+  </g>
+  <g fill="#E8363E">
+    <g transform="translate(44.5 133.5)">
+      <g>
+        <animateTransform attributeName="transform" type="scale" values="1;1.3;1;1;1.3;1;1" keyTimes="0;0.0875;0.175;0.625;0.7125;0.8;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" dur="3s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="1;0.55;1;1;0.55;1;1" keyTimes="0;0.0875;0.175;0.625;0.7125;0.8;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" dur="3s" repeatCount="indefinite"/>
+        <circle r="10"/>
+      </g>
+    </g>
+    <g transform="translate(86.5 133.5)">
+      <g>
+        <animateTransform attributeName="transform" type="scale" values="1;1;1.3;1;1;1.3;1;1" keyTimes="0;0.175;0.2625;0.35;0.45;0.5375;0.625;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" dur="3s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="1;1;0.55;1;1;0.55;1;1" keyTimes="0;0.175;0.2625;0.35;0.45;0.5375;0.625;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1;0.42 0 0.58 1" dur="3s" repeatCount="indefinite"/>
+        <circle r="10"/>
+      </g>
+    </g>
+  </g>
+</svg>
