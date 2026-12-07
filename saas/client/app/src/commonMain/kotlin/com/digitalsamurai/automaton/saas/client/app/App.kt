@@ -6,11 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.savedstate.serialization.SavedStateConfiguration
-import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
-import com.digitalsamurai.automaton.saas.client.core.navigation.GlobalResultProvider
-import com.digitalsamurai.automaton.saas.client.core.navigation.Navigation
-import com.digitalsamurai.automaton.saas.client.core.navigation.ScreenRegistry
-import com.digitalsamurai.automaton.saas.client.core.navigation.rememberScreenBackStack
+import com.digitalsamurai.automaton.saas.client.core.navigation.*
 import com.digitalsamurai.automaton.saas.client.screens.home.HomeScreen
 import org.koin.mp.KoinPlatform
 
@@ -21,11 +17,27 @@ private val savedStateConfiguration = SavedStateConfiguration {
 
 /**
  * Отображает навигационный каркас приложения Automaton SaaS.
+ *
+ * @param initialDeepLink URL, из которого восстанавливается начальный back stack, или null для обычного запуска.
  */
 @Composable
-internal fun App() {
+internal fun App(initialDeepLink: String?) {
     MaterialTheme {
-        val backStack = rememberScreenBackStack(savedStateConfiguration, HomeScreen.Args)
+        val initialArgs = remember(initialDeepLink) {
+            if (initialDeepLink == null) {
+                listOf(HomeScreen.Args)
+            } else {
+                runCatching { screenRegistry.decodeDeepLink(initialDeepLink) }
+                    .getOrElse {
+                        // TODO Открыть fallback-страницу при ошибке парсинга deep link. Сейчас используется Home.
+                        listOf(HomeScreen.Args)
+                    }.ifEmpty {
+                        // Если были открыты с диплинком без path segments, то по умолчанию открываем главную страницу
+                        listOf(HomeScreen.Args)
+                    }
+            }
+        }
+        val backStack = rememberScreenBackStack(savedStateConfiguration, *initialArgs.toTypedArray())
         val globalResultProvider = remember {
             KoinPlatform.getKoin().get<GlobalResultProvider>()
         }

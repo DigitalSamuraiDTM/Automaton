@@ -2,13 +2,7 @@ package com.digitalsamurai.automaton.saas.client.core.navigation
 
 import androidx.compose.runtime.snapshotFlow
 import androidx.navigation3.runtime.NavBackStack
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseScreen
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenNoArgs
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenResult
-import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenWithArgs
-import kotlinx.coroutines.delay
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -82,6 +76,13 @@ public class AppNavigator(
 
     /** @return относительный deep link path текущего back stack. */
     public fun currentPath(): String = registry.encodeBackStack(backStack)
+
+    /** @return поток относительного deep link path, обновляемый при каждом изменении back stack. */
+    public fun observeCurrentPath(): Flow<String> {
+        return snapshotFlow { backStack.toList() }.map { args ->
+            registry.encodeBackStack(args)
+        }
+    }
 
     /** Восстанавливает back stack из полного URI через общий deep link resolver. */
     public fun restoreDeepLink(uri: String) {

@@ -1,6 +1,8 @@
 package com.digitalsamurai.automaton.saas.client.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -35,6 +37,11 @@ public fun Navigation(
                 createNavEntry(args, appNavigator, actionBar)
             },
         )
+    }
+
+    val currentPath = appNavigator.observeCurrentPath().collectAsState(appNavigator.currentPath())
+    SideEffect {
+        updateUrl(currentPath.value)
     }
 }
 

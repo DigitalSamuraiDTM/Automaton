@@ -158,6 +158,21 @@ internal class AppNavigatorBaselineTest {
     }
 
     @Test
+    @DisplayName("observeCurrentPath испускает URI-path при изменении back stack")
+    fun observeCurrentPathUpdates() = runComposeUiTest {
+        val navigator = installNavigator()
+        val args = ArgumentsScreen.Args("42")
+
+        // Проверяем начальный path и path после открытия экрана с аргументами
+        assertEquals("start", runBlocking { navigator.observeCurrentPath().first() })
+        runOnIdle { navigator.open(ArgumentsScreen, args) }
+        assertEquals(
+            "start/arguments/${ArgumentsScreen.encodeArgs(args)}",
+            runBlocking { navigator.observeCurrentPath().first() },
+        )
+    }
+
+    @Test
     @DisplayName("Навигация сохраняет порядок экранов, аргументы, возврат назад и замену корня")
     fun backStackBaseline() = runComposeUiTest {
         val navigator = installNavigator()
