@@ -71,15 +71,25 @@
 на акадамическую теорию и фундаментальную науку. Все проектируемые решения не должны браться из воздуха, а должны быть строго обоснованны теорией или практикой. Риски предлагаемых решений должны быть **всегда** 
 обозначены для проектировки дальнейших решений. 
 
+# Правила разработки на KMP
+
+## Графические ресурсы
+
+- Не хранить изображения в PNG. Допустимые форматы: SVG, Android VectorDrawable XML и WebP.
+- Векторные логотипы хранить в SVG или Android VectorDrawable XML. При необходимости конвертировать их в WebP для целевых платформ, сохраняя исходный векторный формат.
+- Для светлой и тёмной темы использовать resource qualifiers `drawable-light` и `drawable-dark`, а не выбирать ресурсы вручную через `if (isDarkTheme)`.
+- Compose Multiplatform поддерживает SVG не на Android. Для общих KMP-ресурсов предпочитать Android VectorDrawable XML; при использовании других форматов предусматривать WebP fallback для Android.
+
 ## Добавление экранов SaaS Client с Navigation 3
 
 - Экран объявляет вложенный `@Serializable Args : ScreenArgs()`, собственный `screenName` и `argsSerializer`.
-- Экран наследуется от подходящего `BaseScreen` и сам определяет `navEntryMetadata`, `Screen`, `State/Events/Actions` и breadcrumbs.
+- Экран наследуется от подходящего `BaseScreen` и сам определяет `navEntryMetadata`, `brand`, `Screen`, `State/Events/Actions` и breadcrumbs. Brand применяется только к основному контенту; dialog не меняет текущую brand-палитру.
 - Экран регистрируется ровно один раз в `ScreenRegistry`; отдельные route-шаблоны, `NavHostController` и списки serializers не создаются.
 - Внутренняя навигация использует `AppNavigator.open(screen, args)` и не сериализует ARGS. URI-кодек нужен только для диплинков и внешнего строкового представления.
 - Для экрана без аргументов используется пустой `Args`, наследование от `ScreenNoArgs`/`BaseRootScreen` и `AppNavigator.open(screen)`.
 - ViewModel создаётся в scope текущего navigation destination через существующий `makeViewModel()`/`makeViewModelWithArgs()`; не переносить её в глобальный `single`.
 - Не возвращать Navigation 2 API: `NavHost`, `NavBackStackEntry`, `composable()`/`dialog()` и строковые route-шаблоны. Dialog определяется через metadata экрана и `DialogSceneStrategy`.
+- В `NavEntry` передавать `contentKey = args`: типизированные ARGS сохраняют уникальность destination. Не использовать `args.toString()` — у вложенных `data object Args` он совпадает и приводит к общему ViewModelStore.
 
 ## Проверка по требованию
 

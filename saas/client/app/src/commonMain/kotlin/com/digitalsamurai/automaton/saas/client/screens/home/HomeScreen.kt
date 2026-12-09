@@ -3,15 +3,15 @@ package com.digitalsamurai.automaton.saas.client.screens.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.BaseRootScreen
 import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenArgs
+import com.digitalsamurai.gravityui.theme.GravityTheme
+import com.digitalsamurai.gravityui.theme.typography.GravityTypography
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -60,11 +60,11 @@ internal object HomeScreen : BaseRootScreen<HomeScreen.Args, HomeScreenState, Ho
      */
     @Composable
     override fun Screen(state: HomeScreenState, actions: HomeScreenActions) {
-        Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
-            Button(modifier = Modifier.background(Color.Green), onClick = {}) {
-
-            }
-            Text("Hello World", color = Color.White)
+        Box(
+            modifier = Modifier.fillMaxSize().background(GravityTheme.colors.background),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText("Hello World", style = GravityTypography.Text.b1())
         }
     }
 }

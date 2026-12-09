@@ -20,6 +20,9 @@ public abstract class BaseScreen<ARGS : ScreenArgs, STATE : ScreenState, EVENTS 
     /** Serializer аргументов, принадлежащих этому экрану. */
     public abstract val argsSerializer: KSerializer<ARGS>
 
+    /** Бренд сервиса, отображаемый при нахождении экрана в основном контенте. */
+    public open val brand: ScreenBrand get() = ScreenBrand.DEFAULT
+
     /** Metadata, передаваемая в NavEntry этого экрана. */
     public open val navEntryMetadata: Map<String, Any> get() = emptyMap()
 

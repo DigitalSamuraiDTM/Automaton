@@ -2,10 +2,10 @@
 agp = "8.13.2"
 androidx-lifecycle = "2.10.0"
 navigation3 = "1.1.1"
-compose-plugin = "1.10.1"
+compose-plugin = "1.12.1"
 junit = "4.13.2"
 junit-jupiter = "6.1.3"
-kotlin = "2.3.20"
+kotlin = "2.4.21"
 kotlin-jvm = "2.2.20"
 kotlinx-coroutines = "1.11.0"
 kotlinx-json = "1.10.0"
@@ -22,6 +22,7 @@ snakeyaml = "2.6"
 kotlinpoet = "2.2.0"
 swagger-parser = "2.1.48"
 mongodb = "5.14.0"
+gravity-ui = "0.1.0"
 
 [libraries]
 plugin-agp = { module = "com.android.tools.build:gradle", version.ref = "agp" }
@@ -49,6 +50,7 @@ json = { module = "org.json:json", version.ref = "json" }
 snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref = "kotlinpoet" }
 swagger-parser = { module = "io.swagger.parser.v3:swagger-parser", version.ref = "swagger-parser" }
+gravity-ui = { module = "com.digitalsamurai.gravityui:ui", version.ref = "gravity-ui" }
 mongodb-driver-kotlin-coroutine = { module = "org.mongodb:mongodb-driver-kotlin-coroutine", version.ref = "mongodb" }
 mongodb-bson-kotlinx = { module = "org.mongodb:bson-kotlinx", version.ref = "mongodb" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

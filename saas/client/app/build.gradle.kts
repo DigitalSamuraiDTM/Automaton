@@ -6,6 +6,7 @@ plugins {
 }
 
 kotlin {
+    jvmToolchain(25)
     jvm()
 
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
@@ -19,9 +20,9 @@ kotlin {
             implementation(compose.runtime)
             implementation(compose.ui)
             implementation(compose.foundation)
-            implementation(compose.material3)
             implementation(compose.components.resources)
             implementation(libs.koin.compose.viewmodel)
+            implementation(libs.gravity.ui)
             implementation(projects.saas.client.core.logging)
             implementation(projects.saas.client.core.navigation)
         }

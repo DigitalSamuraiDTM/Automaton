@@ -68,6 +68,7 @@ private fun <ARGS : ScreenArgs> createNavEntry(
     val typedArgs = args as ARGS
     return NavEntry(
         key = args,
+        contentKey = args,
         metadata = screen.navEntryMetadata,
     ) {
         screen.NavToScreen(typedArgs, appNavigator, actionBar)

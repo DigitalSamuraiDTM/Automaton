@@ -12,6 +12,7 @@ val pluginsRepos by extra(
 val depsRepos by extra(
     { depsRepsResolutionManagement: org.gradle.api.initialization.resolve.DependencyResolutionManagement ->
         depsRepsResolutionManagement.repositories {
+            mavenLocal()
             mavenCentral()
             google()
             gradlePluginPortal()

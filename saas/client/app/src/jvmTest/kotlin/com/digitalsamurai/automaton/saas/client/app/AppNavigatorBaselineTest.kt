@@ -11,7 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
@@ -457,7 +457,7 @@ private object TestDialogScreen : DialogScreenNoArgs<TestDialogArgs, TestState, 
 
     @Composable
     override fun Screen(state: TestState, actions: TestActions) {
-        Text(text = "Dialog", modifier = Modifier.testTag("dialog"))
+        BasicText(text = "Dialog", modifier = Modifier.testTag("dialog"))
     }
 }
 
@@ -493,7 +493,7 @@ private object DialogArgumentsScreen :
 
     @Composable
     override fun Screen(state: TestState, actions: TestActions) {
-        Text(text = "Dialog arguments", modifier = Modifier.testTag("dialog_arguments"))
+        BasicText(text = "Dialog arguments", modifier = Modifier.testTag("dialog_arguments"))
     }
 }
 
