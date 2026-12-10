@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 @OptIn(ExperimentalTestApi::class)
 internal class AppNavigatorBaselineTest {
@@ -93,6 +94,20 @@ internal class AppNavigatorBaselineTest {
         val serializer = PolymorphicSerializer(NavKey::class)
         val encoded = json.encodeToString(serializer, args)
         assertEquals(args, json.decodeFromString(serializer, encoded))
+    }
+
+    @Test
+    @DisplayName("Registry отклоняет имена экранов, зарезервированные для API и Compose resources")
+    fun reservedScreenNames() {
+        listOf("api", "composeResources").forEach { reservedName ->
+            // Пытаемся зарегистрировать экран с зарезервированным именем
+            val failure = assertThrows<IllegalArgumentException> {
+                ScreenRegistry(NamedRootScreen(reservedName))
+            }
+
+            // Проверяем сообщение с конфликтующим именем
+            assertTrue(failure.message?.contains(reservedName) == true)
+        }
     }
 
     @Test
@@ -371,6 +386,24 @@ private object StartScreen : BaseRootScreen<StartArgs, TestState, TestEvents, Te
 
     @Composable
     override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel("start") }
+
+    override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
+
+    @Composable
+    override fun Screen(state: TestState, actions: TestActions) = Unit
+}
+
+private class NamedRootScreen(
+    override val screenName: String,
+) : BaseRootScreen<StartArgs, TestState, TestEvents, TestActions>(
+    StartArgs::class,
+    StartArgs.serializer(),
+    StartArgs,
+) {
+    override suspend fun breadcrumbName(): String = screenName
+
+    @Composable
+    override fun makeViewModel(): TrackingViewModel = viewModel { TrackingViewModel(screenName) }
 
     override suspend fun events(event: TestEvents, actions: TestActions, appNavigator: AppNavigator) = Unit
 

@@ -82,7 +82,7 @@
 
 ## Добавление экранов SaaS Client с Navigation 3
 
-- Экран объявляет вложенный `@Serializable Args : ScreenArgs()`, собственный `screenName` и `argsSerializer`.
+- Экран объявляет вложенный `@Serializable Args : ScreenArgs()`, собственный `screenName` и `argsSerializer`. Имена `api` и `composeResources` зарезервированы и не могут использоваться как `screenName`.
 - Экран наследуется от подходящего `BaseScreen` и сам определяет `navEntryMetadata`, `brand`, `Screen`, `State/Events/Actions` и breadcrumbs. Brand применяется только к основному контенту; dialog не меняет текущую brand-палитру.
 - Экран регистрируется ровно один раз в `ScreenRegistry`; отдельные route-шаблоны, `NavHostController` и списки serializers не создаются.
 - Внутренняя навигация использует `AppNavigator.open(screen, args)` и не сериализует ARGS. URI-кодек нужен только для диплинков и внешнего строкового представления.

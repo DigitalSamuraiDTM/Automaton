@@ -10,30 +10,47 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.window.ComposeViewport
 import com.digitalsamurai.automaton.saas.client.app.di.diInit
+import com.digitalsamurai.automaton.saas.client.core.navigation.screen.ScreenBrand
 import kotlinx.browser.window
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.configureWebResources
+import org.jetbrains.compose.resources.preloadImageVector
 
 /**
  * Запускает web-приложение на весь доступный viewport браузера.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    // конфигурируем ресурсы веб сервера, чтобы доставались всегда от корня в /composeResources
+    configureWebResources {
+        resourcePathMapping { path -> "/${path.removePrefix("./")}" }
+    }
+
     diInit()
     ComposeViewport(APP_CONTAINER_ID) {
         WebApp()
     }
 }
 
-/** Отображает приложение и скрывает HTML loader после первой отрисовки содержимого. */
+/** Предзагружает brand-ресурсы, отображает приложение и скрывает HTML loader после его первой отрисовки. */
+@OptIn(ExperimentalResourceApi::class)
 @Composable
 private fun WebApp() {
     val readySignal = remember { AppReadySignal(::appReady) }
+
+    // TODO это костыль. Необходимо проработать пункт 13 в TODO.md
+    val brandLogosReady = ScreenBrand.entries
+        .map { brand -> preloadImageVector(brand.logo()).value }
+        .all { imageVector -> imageVector != null }
     Box(
         modifier = Modifier.fillMaxSize().drawWithContent {
             drawContent()
-            readySignal.onDraw(size)
+            if (brandLogosReady) readySignal.onDraw(size)
         },
     ) {
-        App(initialDeepLink = window.location.href)
+        if (brandLogosReady) {
+            App(initialDeepLink = window.location.href)
+        }
     }
 }
 

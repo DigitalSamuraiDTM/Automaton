@@ -20,6 +20,7 @@ import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
 import com.digitalsamurai.automaton.saas.client.core.navigation.Navigation
 import com.digitalsamurai.gravityui.GravityActionBar
 import com.digitalsamurai.gravityui.GravityAsideHeader
+import com.digitalsamurai.gravityui.NotGravityUiStandardDesign
 import com.digitalsamurai.gravityui.theme.GravityTheme
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -30,6 +31,7 @@ import org.koin.core.parameter.parametersOf
  *
  * @param appNavigator навигатор приложения.
  */
+@OptIn(NotGravityUiStandardDesign::class)
 @Composable
 internal fun AppWindow(
     appNavigator: AppNavigator,
@@ -55,7 +57,7 @@ internal fun AppWindow(
             GravityActionBar(
                 modifier = Modifier.fillMaxWidth().height(40.dp),
                 state = GravityActionBar.State(
-                    rootDrawableRes = brand.logo(),
+                    rootDrawableRes = state.asideHeaderState.selectedItem?.icon ?: GravityTheme.icons.house(),
                     breadcrumbState = state.breadcrumbState,
                 ),
                 actions = viewModel,

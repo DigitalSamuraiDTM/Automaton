@@ -15,9 +15,11 @@ import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 import kotlin.reflect.KClass
 
+
 /** Единый источник связей между экранами, их ARGS, URI и serializers. */
 public class ScreenRegistry(
     screens: Set<BaseScreen<*, *, *, *, *>>,
+    reservedScreenNames: Set<String> = setOf("api", "composeResources")
 ) {
 
     public val screens: Set<BaseScreen<*, *, *, *, *>> = screens.toSet()
@@ -29,6 +31,11 @@ public class ScreenRegistry(
     public val serializersModule: SerializersModule
 
     init {
+        screens.forEach { screen ->
+            require(screen.screenName !in reservedScreenNames) {
+                "Screen name '${screen.screenName}' is reserved and cannot be used for navigation"
+            }
+        }
         require(screens.map { it.screenName }.distinct().size == screens.size) {
             "Screen names must be unique"
         }

@@ -22,7 +22,7 @@ snakeyaml = "2.6"
 kotlinpoet = "2.2.0"
 swagger-parser = "2.1.48"
 mongodb = "5.14.0"
-gravity-ui = "0.1.0"
+gravity-ui = "0.1.1"
 
 [libraries]
 plugin-agp = { module = "com.android.tools.build:gradle", version.ref = "agp" }
