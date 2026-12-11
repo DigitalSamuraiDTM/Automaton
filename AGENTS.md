@@ -89,7 +89,7 @@
 - Для экрана без аргументов используется пустой `Args`, наследование от `ScreenNoArgs`/`BaseRootScreen` и `AppNavigator.open(screen)`.
 - ViewModel создаётся в scope текущего navigation destination через существующий `makeViewModel()`/`makeViewModelWithArgs()`; не переносить её в глобальный `single`.
 - Не возвращать Navigation 2 API: `NavHost`, `NavBackStackEntry`, `composable()`/`dialog()` и строковые route-шаблоны. Dialog определяется через metadata экрана и `DialogSceneStrategy`.
-- В `NavEntry` передавать `contentKey = args`: типизированные ARGS сохраняют уникальность destination. Не использовать `args.toString()` — у вложенных `data object Args` он совпадает и приводит к общему ViewModelStore.
+- В `NavEntry` использовать `contentKey = registry.navigationRoute(args)`: стабильный строковый route различает разные ARGS и поддерживается Android Bundle. Не использовать `args.toString()` — у вложенных `data object Args` он совпадает и приводит к общему ViewModelStore. Сам объект ARGS не передавать как `contentKey`: Android требует тип, сохраняемый в Bundle.
 
 ## Проверка по требованию
 

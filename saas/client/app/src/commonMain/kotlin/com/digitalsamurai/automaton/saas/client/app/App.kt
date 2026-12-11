@@ -1,6 +1,7 @@
 package com.digitalsamurai.automaton.saas.client.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.digitalsamurai.automaton.saas.client.core.navigation.*
@@ -22,7 +23,7 @@ private val savedStateConfiguration = SavedStateConfiguration {
  * @param initialDeepLink URL, из которого восстанавливается начальный back stack, или null для обычного запуска.
  */
 @Composable
-internal fun App(initialDeepLink: String?) {
+fun App(initialDeepLink: String?) {
     val initialArgs = remember(initialDeepLink) {
         if (initialDeepLink == null) {
             listOf(HomeScreen.Args)
@@ -49,6 +50,9 @@ internal fun App(initialDeepLink: String?) {
             deepLinkScheme = "app",
             deepLinkAuthority = "automaton",
         )
+    }
+    LaunchedEffect(initialDeepLink) {
+        appNavigator.restore(initialArgs)
     }
     val brand = currentContentBrand(appNavigator)
 

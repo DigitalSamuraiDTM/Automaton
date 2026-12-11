@@ -1,5 +1,6 @@
 plugins {
-    id("org.jetbrains.kotlin.multiplatform")
+    alias(libs.plugins.androidMultiplatformLibrary)
+    alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinSerialization)
@@ -7,6 +8,14 @@ plugins {
 
 kotlin {
     jvmToolchain(25)
+    androidLibrary {
+        namespace = "com.digitalsamurai.automaton.saas.client.app.library"
+        compileSdk = 37
+        minSdk = 24
+        androidResources {
+            enable = true
+        }
+    }
     jvm()
 
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)

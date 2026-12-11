@@ -8,7 +8,7 @@ import org.koin.core.context.startKoin
  *
  * @return сконфигурированный экземпляр Koin.
  */
-internal fun diInit(): KoinApplication {
+fun diInit(): KoinApplication {
     return startKoin {
         modules(diMainModule)
     }
