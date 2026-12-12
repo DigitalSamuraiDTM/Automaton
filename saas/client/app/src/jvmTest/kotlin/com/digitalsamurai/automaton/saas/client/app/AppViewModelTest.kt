@@ -1,5 +1,6 @@
 package com.digitalsamurai.automaton.saas.client.app
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.navigation3.runtime.NavBackStack
@@ -30,7 +31,15 @@ internal class AppViewModelTest {
             deepLinkScheme = "app",
             deepLinkAuthority = "automaton",
         )
-        val viewModel = AppViewModel(navigator)
+        val viewModel = AppViewModel()
+        setContent {
+            LaunchedEffect(viewModel) {
+                viewModel.events.collect { event -> handleAppEvent(navigator, event) }
+            }
+            LaunchedEffect(viewModel) {
+                navigator.observeBreadcrumbNames().collect(viewModel::onBreadcrumbsChanged)
+            }
+        }
 
         // Открываем Grabber и проверяем destination, brand и breadcrumbs
         runOnIdle {
@@ -39,6 +48,7 @@ internal class AppViewModelTest {
                     it.id == AsideHeaderItem.NETWORK_REQUESTS
                 },
             )
+            waitUntil { navigator.backStack.lastOrNull() == NetworkRequestsScreen.Args }
             assertEquals(NetworkRequestsScreen.Args, navigator.backStack.last())
             assertEquals(ScreenBrand.GRABBER, currentContentBrand(navigator))
         }
@@ -53,6 +63,7 @@ internal class AppViewModelTest {
                     it.id == AsideHeaderItem.TEST_CASES
                 },
             )
+            waitUntil { navigator.backStack.lastOrNull() == TestCasesScreen.Args }
             assertEquals(TestCasesScreen.Args, navigator.backStack.last())
             assertEquals(ScreenBrand.CREATOR, currentContentBrand(navigator))
             assertFalse(viewModel.state.value.asideHeaderState.isCollapsed)
@@ -63,6 +74,7 @@ internal class AppViewModelTest {
         // Возвращаемся по breadcrumb на Home и проверяем общую палитру
         runOnIdle {
             viewModel.onItemClick(GravityBreadcrumbs.State.Item(id = "home", title = "Главная"))
+            waitUntil { navigator.backStack.toList() == listOf(HomeScreen.Args) }
             assertEquals(listOf(HomeScreen.Args), navigator.backStack.toList())
             assertEquals(ScreenBrand.DEFAULT, currentContentBrand(navigator))
         }

@@ -12,7 +12,7 @@ import org.koin.dsl.module
 internal val diMainModule = module {
     single { LoggerFactory() }
     single { GlobalResultProvider() }
-    viewModel { AppViewModel(appNavigator = get()) }
+    viewModel { AppViewModel() }
     viewModel { HomeScreenViewModel(loggerFactory = get()) }
     viewModel { NetworkRequestsScreenViewModel(loggerFactory = get()) }
     viewModel { TestCasesScreenViewModel(loggerFactory = get()) }

@@ -2,15 +2,13 @@ package com.digitalsamurai.automaton.saas.client.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.digitalsamurai.automaton.saas.client.core.navigation.AppNavigator
-import com.digitalsamurai.automaton.saas.client.screens.home.HomeScreen
-import com.digitalsamurai.automaton.saas.client.screens.networkrequests.NetworkRequestsScreen
-import com.digitalsamurai.automaton.saas.client.screens.testcases.TestCasesScreen
 import com.digitalsamurai.gravityui.GravityActionBar
 import com.digitalsamurai.gravityui.GravityAsideHeader
 import com.digitalsamurai.gravityui.GravityBreadcrumbs
 import com.digitalsamurai.gravityui.theme.GravityTheme
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -26,37 +24,24 @@ internal data class AppState(
     val breadcrumbState: GravityBreadcrumbs.State,
 )
 
-/** Управляет состоянием AsideHeader, AppBar и навигацией между сервисами. */
-internal class AppViewModel(
-    private val appNavigator: AppNavigator,
-) : ViewModel(), GravityActionBar.Actions {
+internal sealed interface AppEvent {
+    data object OpenHome : AppEvent
+    data object OpenNetworkRequests : AppEvent
+    data object OpenTestCases : AppEvent
+    data class CloseScreen(val screenName: String) : AppEvent
+}
+
+/** Управляет состоянием каркаса и сообщает UI о необходимых навигационных действиях. */
+internal class AppViewModel : ViewModel(), GravityActionBar.Actions {
 
     private val _state = MutableStateFlow(initialState())
     internal val state: StateFlow<AppState> = _state
 
-    init {
-        collectBreadcrumbs()
-    }
-
-    /** Подписывается на breadcrumbs текущего back stack и переносит их в AppState. */
-    private fun collectBreadcrumbs() {
-        viewModelScope.launch {
-            appNavigator.observeBreadcrumbNames().collect { breadcrumbs ->
-                _state.update { state ->
-                    state.copy(
-                        breadcrumbState = state.breadcrumbState.copy(
-                            itemsList = breadcrumbs.map { (id, title) ->
-                                GravityBreadcrumbs.State.Item(id = id, title = title)
-                            },
-                        ),
-                    )
-                }
-            }
-        }
-    }
+    private val _events = MutableSharedFlow<AppEvent>(extraBufferCapacity = 1)
+    internal val events: SharedFlow<AppEvent> = _events
 
     /**
-     * Обновляет выбранный пункт и открывает соответствующий сервис.
+     * Обновляет выбранный пункт и запрашивает открытие соответствующего сервиса.
      *
      * @param item выбранный пункт AsideHeader.
      */
@@ -65,11 +50,12 @@ internal class AppViewModel(
         _state.update { state ->
             state.copy(asideHeaderState = state.asideHeaderState.copy(selectedItem = item))
         }
-        when (item.id) {
-            AsideHeaderItem.HOME -> appNavigator.openAsNewRoot(HomeScreen)
-            AsideHeaderItem.NETWORK_REQUESTS -> appNavigator.open(NetworkRequestsScreen)
-            AsideHeaderItem.TEST_CASES -> appNavigator.open(TestCasesScreen)
+        val event = when (item.id) {
+            AsideHeaderItem.HOME -> AppEvent.OpenHome
+            AsideHeaderItem.NETWORK_REQUESTS -> AppEvent.OpenNetworkRequests
+            AsideHeaderItem.TEST_CASES -> AppEvent.OpenTestCases
         }
+        emit(event)
     }
 
     /** Переключает collapsed-состояние AsideHeader. */
@@ -84,12 +70,35 @@ internal class AppViewModel(
     }
 
     /**
-     * Закрывает destinations выше выбранного breadcrumb.
+     * Обновляет breadcrumbs, полученные от навигационного back stack.
+     *
+     * @param breadcrumbs пары стабильного имени экрана и отображаемого текста.
+     */
+    internal fun onBreadcrumbsChanged(breadcrumbs: List<Pair<String, String>>) {
+        _state.update { state ->
+            state.copy(
+                breadcrumbState = state.breadcrumbState.copy(
+                    itemsList = breadcrumbs.map { (id, title) ->
+                        GravityBreadcrumbs.State.Item(id = id, title = title)
+                    },
+                ),
+            )
+        }
+    }
+
+    /**
+     * Запрашивает закрытие destinations выше выбранного breadcrumb.
      *
      * @param item выбранный breadcrumb.
      */
     override fun onItemClick(item: GravityBreadcrumbs.State.Item) {
-        appNavigator.registry.screenByName(item.id)?.let(appNavigator::close)
+        emit(AppEvent.CloseScreen(item.id))
+    }
+
+    private fun emit(event: AppEvent) {
+        viewModelScope.launch {
+            _events.emit(event)
+        }
     }
 
     /** @return начальное состояние каркаса приложения. */
